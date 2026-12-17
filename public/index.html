@@ -1,0 +1,1647 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>CertIA — Revisión de certificados</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --navy: #1f3864;
+      --navy-hover: #172b4d;
+      --bg: #f5f6fa;
+      --card: #ffffff;
+      --border: #d9dee8;
+      --divider: #eef0f5;
+      --text: #1a1d24;
+      --muted: #5b6475;
+      --placeholder: #8a93a6;
+      --nav-sub: #c9d3e8;
+      --ok-bg: #e3f5ea;
+      --ok-text: #1e8e4f;
+      --ok-strong-bg: #ddf3e6;
+      --ok-strong-text: #1e6b41;
+      --warn-row: #fff3d6;
+      --warn-bg: #ffe3a6;
+      --warn-badge: #ffe9b8;
+      --warn-text: #b76e00;
+      --bad-bg: #fde2de;
+      --bad-text: #c0392b;
+      --ocr-bg: #e6e0ff;
+      --ocr-text: #4a32d9;
+      --tip-bg: #fff6e0;
+      --tip-text: #6b4a00;
+    }
+
+    * { box-sizing: border-box; font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); min-height: 100vh; overflow-x: hidden; -webkit-font-smoothing: antialiased; }
+    button, input, select { font-family: inherit; }
+
+    .hidden { display: none !important; }
+
+    /* Pantalla 1: Login */
+    .login-shell {
+      display: flex;
+      min-height: 100vh;
+      width: 100%;
+    }
+    .login-brand {
+      width: 540px;
+      flex-shrink: 0;
+      background: linear-gradient(145deg, #1f3864 0%, #132340 100%);
+      color: #ffffff;
+      padding: 72px 56px 56px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      position: relative;
+      overflow: hidden;
+    }
+    .login-brand::after {
+      content: "";
+      position: absolute;
+      width: 340px;
+      height: 340px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0) 70%);
+      bottom: -120px;
+      right: -100px;
+      pointer-events: none;
+    }
+    .login-brand .logo-row { display: flex; align-items: center; gap: 12px; }
+    .brand-mark {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .login-brand .logo { font-size: 32px; font-weight: 700; margin: 0; letter-spacing: -0.02em; }
+    .login-brand .headline { font-size: 28px; font-weight: 600; line-height: 1.25; margin: 0; letter-spacing: -0.01em; }
+    .login-brand .bullet { font-size: 15px; color: var(--nav-sub); margin: 0; line-height: 1.5; display: flex; align-items: flex-start; gap: 10px; }
+    .login-brand .bullet svg { flex-shrink: 0; margin-top: 3px; color: #7cd4a4; }
+
+    .login-panel {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 32px;
+    }
+    .login-card {
+      width: 440px;
+      max-width: 100%;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 36px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      box-shadow: 0 4px 20px rgba(16, 24, 40, 0.06);
+    }
+    .login-card h2 { margin: 0; font-size: 24px; font-weight: 700; color: var(--text); }
+    .login-card .sub { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.4; }
+    .field { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+    .field label { font-size: 13px; font-weight: 500; color: var(--muted); }
+    .input {
+      width: 100%;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 14px;
+      color: var(--text);
+      outline: none;
+    }
+    .input:focus { border-color: var(--navy); }
+    .input-readonly { background: #f8f9fc; color: var(--muted); }
+    .help-text { margin: 0; font-size: 13px; color: var(--muted); }
+
+    /* Botones */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border-radius: 10px;
+      padding: 11px 20px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: background 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease, opacity 0.15s ease;
+    }
+    .btn:active { transform: translateY(1px); }
+    .btn-primary { background: var(--navy); color: #ffffff; box-shadow: 0 2px 6px rgba(31, 56, 100, 0.2); }
+    .btn-primary:hover { background: var(--navy-hover); box-shadow: 0 4px 10px rgba(31, 56, 100, 0.26); }
+    .btn-secondary { background: #ffffff; color: var(--navy); border-color: var(--border); }
+    .btn-secondary:hover { background: #f7f8fc; border-color: #c4ccdc; }
+    .btn-full { width: 100%; }
+    .btn:disabled { opacity: 0.6; cursor: wait; }
+    .btn-mini { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
+    .btn-danger { background: #ffffff; color: var(--bad-text); border-color: var(--border); }
+    .btn-danger:hover { background: var(--bad-bg); border-color: #e7b3ac; }
+    .row-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+
+    /* Shell App (Sidebar + Contenido) */
+    .app-shell {
+      display: flex;
+      min-height: 100vh;
+      width: 100%;
+    }
+    .mobile-topbar {
+      display: none;
+    }
+    .mobile-bottom-nav {
+      display: none;
+    }
+    .sidebar {
+      width: 248px;
+      flex-shrink: 0;
+      background: linear-gradient(180deg, #1f3864 0%, #152645 100%);
+      padding: 24px 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      color: #ffffff;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+    }
+    .sidebar-brand {
+      padding: 4px 8px 22px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      margin-bottom: 12px;
+    }
+    .sidebar-brand .title { font-size: 20px; font-weight: 700; margin: 0; letter-spacing: -0.02em; line-height: 1.1; }
+    .sidebar-brand .subtitle { font-size: 11px; color: var(--nav-sub); margin: 2px 0 0; }
+
+    .nav-item {
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: none;
+      color: rgba(255, 255, 255, 0.82);
+      font-size: 14px;
+      font-weight: 500;
+      padding: 10px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .nav-item svg { flex-shrink: 0; opacity: 0.85; }
+    .nav-item:hover { background: rgba(255, 255, 255, 0.1); color: #ffffff; }
+    .nav-item.active {
+      background: rgba(255, 255, 255, 0.16);
+      color: #ffffff;
+      font-weight: 600;
+      box-shadow: inset 3px 0 0 #7cd4a4;
+    }
+    .nav-item.active svg { opacity: 1; }
+
+    .sidebar-spacer { flex: 1; }
+    .sidebar-user {
+      padding: 14px 10px 4px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .sidebar-user-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .user-avatar {
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.18);
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .sidebar-user-info { display: flex; flex-direction: column; min-width: 0; }
+    .sidebar-user .name { font-size: 13px; font-weight: 600; color: #ffffff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sidebar-user .role { font-size: 11px; color: var(--nav-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .logout-link {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 8px;
+      color: #e6ecf8;
+      font-size: 12px;
+      font-weight: 500;
+      padding: 7px 10px;
+      text-align: center;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+    .logout-link:hover { background: rgba(255, 255, 255, 0.16); color: #ffffff; }
+
+    .main-content {
+      flex: 1;
+      min-width: 0;
+      padding: 32px 40px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .page-header { display: flex; flex-direction: column; gap: 4px; }
+    .page-header-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .page-header h1 { margin: 0; font-size: 24px; font-weight: 700; color: var(--text); letter-spacing: -0.01em; }
+    .page-header p { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.45; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px 24px;
+      box-shadow: 0 1px 3px rgba(16, 24, 40, 0.04), 0 4px 12px rgba(31, 56, 100, 0.03);
+    }
+
+    /* Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .badge-ok { background: var(--ok-bg); color: var(--ok-text); }
+    .badge-ok-strong { background: var(--ok-strong-bg); color: var(--ok-strong-text); }
+    .badge-warn { background: var(--warn-bg); color: var(--warn-text); }
+    .badge-corregido { background: var(--warn-badge); color: var(--warn-text); }
+    .badge-bad { background: var(--bad-bg); color: var(--bad-text); }
+    .badge-ocr { background: var(--ocr-bg); color: var(--ocr-text); }
+    .badge-neutral { background: #e4e8f0; color: #30384a; }
+
+    /* Pantalla 2: Subir certificado */
+    .upload-card { display: flex; flex-direction: column; gap: 18px; }
+    .dropzone {
+      background: #f7f8fc;
+      border: 2px dashed #9aa6bf;
+      border-radius: 12px;
+      padding: 36px 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      text-align: center;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .dropzone.dragover { border-color: var(--navy); background: #eef2fa; }
+    .dropzone-title { margin: 0; font-size: 16px; font-weight: 600; color: var(--text); }
+    .dropzone-sub { margin: 0; font-size: 13px; color: var(--muted); }
+
+    .file-bar {
+      background: #eef2fa;
+      border-radius: 8px;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .file-bar .fname { font-size: 14px; font-weight: 600; color: var(--text); }
+    .file-bar .fsize { font-size: 13px; color: var(--muted); }
+
+    .chip-group { display: flex; gap: 8px; flex-wrap: wrap; }
+    .chip {
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--text);
+    }
+    .chip.active {
+      background: var(--navy);
+      color: #ffffff;
+      border-color: var(--navy);
+    }
+
+    .consent-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 14px;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .consent-row input { width: 18px; height: 18px; accent-color: var(--navy); cursor: pointer; }
+
+    .tip-banner {
+      background: var(--tip-bg);
+      color: var(--tip-text);
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 13px;
+      line-height: 1.4;
+    }
+
+    /* Pantalla 3: Resultado */
+    .result-grid {
+      display: grid;
+      grid-template-columns: 330px 1fr;
+      gap: 20px;
+      align-items: stretch;
+    }
+    .preview-card {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .preview-label { font-size: 12px; font-weight: 600; color: var(--muted); margin: 0; }
+    .preview-inst { font-size: 11px; font-weight: 700; color: var(--text); margin: 0; }
+    .preview-num { font-size: 10px; color: var(--muted); margin: 0; }
+    .preview-title { font-size: 13px; font-weight: 700; color: var(--text); margin: 0; }
+    .preview-body { font-size: 10.5px; color: #3a3f4b; line-height: 1.45; margin: 0; }
+    .preview-doubt {
+      background: #ffe7b3;
+      padding: 3px 6px;
+      border-radius: 3px;
+      font-size: 10.5px;
+      color: #3a3f4b;
+      line-height: 1.4;
+    }
+
+    .fields-card {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .fields-top {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .fields-summary { font-size: 13px; font-weight: 500; color: var(--muted); }
+    .field-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 13px;
+    }
+    .field-row.flagged { background: var(--warn-row); }
+    .field-row .k { width: 150px; flex-shrink: 0; font-weight: 500; color: var(--muted); }
+    .field-row .v { flex: 1; color: var(--text); }
+    .field-row.flagged .v { font-weight: 600; }
+
+    .ocr-details {
+      margin-top: 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #f7f8fc;
+      padding: 10px 12px;
+    }
+    .ocr-details summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--navy); }
+    .ocr-details pre {
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--text);
+      margin: 10px 0 0;
+      max-height: 220px;
+      overflow: auto;
+    }
+
+    .actions-end {
+      display: flex;
+      justify-content: flex-end;
+      gap: 12px;
+      padding-top: 12px;
+      flex-wrap: wrap;
+    }
+
+    /* Pantalla 4: Historial */
+    .filters-bar {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .filters-bar .search-input { flex: 1; min-width: 220px; }
+    .select-filter {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text);
+    }
+
+    .table-card {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow-x: auto;
+      padding: 4px 0;
+    }
+    .hist-cards { display: none; }
+    .hist-card {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .hist-card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .hist-card-name { font-weight: 700; font-size: 14px; color: var(--text); }
+    .hist-card-rut { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .hist-card-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--muted); }
+    .hist-card-meta span strong { color: var(--text); font-weight: 600; }
+    .hist-pagination {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 16px;
+      flex-wrap: wrap;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .hist-page-btns { display: flex; gap: 8px; align-items: center; }
+    @media (max-width: 760px) {
+      .table-card { display: none; }
+      .hist-cards { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+    }
+    table { width: 100%; border-collapse: collapse; min-width: 780px; }
+    thead tr { background: #f1f3f8; }
+    th {
+      text-align: left;
+      padding: 12px 20px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    td {
+      padding: 12px 20px;
+      font-size: 13px;
+      color: var(--text);
+      border-top: 1px solid var(--divider);
+    }
+    td.student { font-weight: 500; }
+
+    /* Pantalla 5: Corrección */
+    .correction-grid {
+      display: grid;
+      grid-template-columns: 420px 1fr;
+      gap: 20px;
+      align-items: stretch;
+    }
+    .snippet-box {
+      background: #f7f8fc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 12px;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+    .snippet-highlight {
+      background: #ffe7b3;
+      padding: 6px 8px;
+      border-radius: 4px;
+      color: var(--text);
+      font-weight: 500;
+    }
+    .reason-box {
+      background: var(--tip-bg);
+      border-radius: 8px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .reason-box .title { font-size: 13px; font-weight: 600; color: var(--tip-text); }
+    .reason-box .desc { font-size: 13px; color: var(--tip-text); line-height: 1.4; }
+    .correction-card {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-height: 520px;
+    }
+
+    /* Pantalla 6: Métricas */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+    }
+    .kpi-card {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 19px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      align-items: flex-start;
+    }
+    .kpi-card .lbl { font-size: 13px; font-weight: 500; color: var(--muted); }
+    .kpi-card .val { font-size: 28px; font-weight: 700; color: var(--text); line-height: 1.1; }
+    .kpi-card .sub { font-size: 12px; color: var(--muted); }
+
+    .metrics-bottom {
+      display: grid;
+      grid-template-columns: 1.9fr 1fr;
+      gap: 16px;
+    }
+    .chart-card {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .chart-title { margin: 0; font-size: 15px; font-weight: 700; color: var(--text); }
+    .bars-area {
+      height: 300px;
+      display: flex;
+      align-items: flex-end;
+      gap: 40px;
+      padding: 20px 16px 8px;
+    }
+    .bar-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+    .bar-val { font-size: 13px; font-weight: 600; color: var(--text); }
+    .bar-rect { width: 56px; border-radius: 6px 6px 0 0; background: var(--navy); }
+    .bar-rect.base { background: #9aa6bf; }
+    .bar-lbl { font-size: 12px; color: var(--muted); }
+
+    .side-metrics { display: flex; flex-direction: column; gap: 14px; }
+    .metric-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 13px;
+    }
+    .metric-line .name { color: var(--text); flex: 1; }
+    .metric-line .val { font-weight: 600; color: var(--text); }
+    .metric-line .base { font-size: 12px; color: var(--muted); }
+    .hr-line { height: 1px; background: var(--divider); margin: 4px 0; }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: var(--navy);
+      color: #ffffff;
+      padding: 12px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.18);
+      z-index: 50;
+    }
+
+    @media (max-width: 1024px) {
+      .login-shell { flex-direction: column; }
+      .login-brand { width: 100%; padding: 36px 28px; }
+      .result-grid, .correction-grid, .metrics-bottom { grid-template-columns: 1fr; }
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 760px) {
+      .login-brand { padding: 26px 20px 22px; gap: 12px; }
+      .login-brand .logo { font-size: 26px; }
+      .login-brand .headline { font-size: 21px; }
+      .login-brand .bullet { font-size: 14px; }
+      .login-panel { padding: 20px 16px 32px; align-items: flex-start; }
+      .login-card { padding: 24px 20px; border-radius: 14px; }
+
+      .app-shell { flex-direction: column; }
+      .sidebar { display: none; }
+
+      .mobile-topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        position: sticky;
+        top: 0;
+        z-index: 40;
+        height: 58px;
+        padding: 0 16px;
+        background: linear-gradient(135deg, #1f3864 0%, #152645 100%);
+        color: #ffffff;
+        box-shadow: 0 2px 12px rgba(15, 29, 56, 0.18);
+      }
+      .mobile-brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+      }
+      .mobile-brand .brand-mark { width: 32px; height: 32px; border-radius: 8px; }
+      .mobile-brand-text { display: flex; flex-direction: column; min-width: 0; }
+      .mobile-brand-title { font-size: 17px; font-weight: 700; line-height: 1.1; letter-spacing: -0.01em; }
+      .mobile-brand-sub { font-size: 11px; color: var(--nav-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+      .mobile-top-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+      .mobile-user-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: rgba(255, 255, 255, 0.12);
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        border-radius: 999px;
+        padding: 4px 10px 4px 4px;
+        font-size: 12px;
+        font-weight: 500;
+        color: #ffffff;
+      }
+      .mobile-user-pill .user-avatar { width: 24px; height: 24px; font-size: 10px; }
+      .mobile-logout-btn {
+        background: rgba(255, 255, 255, 0.12);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        color: #ffffff;
+        border-radius: 8px;
+        padding: 6px 10px;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      .mobile-bottom-nav {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        z-index: 45;
+        background: rgba(255, 255, 255, 0.96);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        border-top: 1px solid var(--border);
+        padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+        box-shadow: 0 -4px 16px rgba(16, 24, 40, 0.08);
+      }
+      .mobile-nav-item {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        background: transparent;
+        border: none;
+        border-radius: 10px;
+        padding: 6px 4px;
+        font-size: 11px;
+        font-weight: 500;
+        color: var(--muted);
+        cursor: pointer;
+        transition: color 0.15s ease, background 0.15s ease;
+      }
+      .mobile-nav-item.active {
+        color: var(--navy);
+        font-weight: 700;
+        background: #eef2fa;
+      }
+
+      .main-content { padding: 18px 14px 92px; gap: 16px; }
+      .page-header h1, .page-header-row h1 { font-size: 20px !important; }
+      .card, .fields-card, .preview-card { padding: 16px; border-radius: 12px; }
+      .dropzone { padding: 26px 14px; }
+
+      .field-row {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 4px 10px;
+        padding: 10px;
+        align-items: center;
+      }
+      .field-row .k { width: auto; font-size: 12px; grid-column: 1; }
+      .field-row .badge { grid-column: 2; grid-row: 1; justify-self: end; }
+      .field-row .v { grid-column: 1 / -1; font-size: 14px; word-break: break-word; }
+
+      .actions-end { flex-direction: column-reverse; gap: 10px; }
+      .actions-end .btn { width: 100%; }
+
+      .filters-bar { gap: 8px; }
+      .filters-bar .search-input { flex: 1 1 100%; min-width: 0; }
+      .filters-bar .select-filter { flex: 1 1 calc(50% - 4px); min-width: 0; }
+
+      .correction-card { min-height: auto; }
+      .kpi-grid { grid-template-columns: 1fr; gap: 12px; }
+      .bars-area { gap: 12px; justify-content: space-between; padding: 16px 6px 8px; height: 260px; }
+      .bar-rect { width: 42px; }
+
+      .toast { bottom: 78px; left: 14px; right: 14px; text-align: center; }
+    }
+  </style>
+</head>
+<body>
+  <!-- PANTALLA 1: INICIO DE SESIÓN -->
+  <section id="view-login" class="login-shell">
+    <div class="login-brand">
+      <div class="logo-row">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="m9 15 2 2 4-4"/></svg>
+        </span>
+        <h1 class="logo">CertIA</h1>
+      </div>
+      <p class="headline">Valida certificados en 1 minuto, no en 4.</p>
+      <p class="bullet">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+        <span>La IA lee el certificado (PDF o foto) y llena los campos por ti.</span>
+      </p>
+      <p class="bullet">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+        <span>Tú solo revisas lo que la IA marca como dudoso.</span>
+      </p>
+      <p class="bullet">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+        <span>Cada validación queda registrada en el historial.</span>
+      </p>
+    </div>
+    <div class="login-panel">
+      <form class="login-card" onsubmit="iniciarSesion(event)">
+        <h2>Iniciar sesión</h2>
+        <p class="sub">Acceso exclusivo para personal autorizado de la secretaría académica.</p>
+        <div class="field">
+          <label for="login-correo">Correo institucional</label>
+          <input id="login-correo" class="input" type="email" value="m.gonzalez@instituto.cl" required />
+        </div>
+        <div class="field">
+          <label for="login-pass">Contraseña</label>
+          <input id="login-pass" class="input" type="password" value="••••••••••" required />
+        </div>
+        <button id="btn-login" class="btn btn-primary btn-full" type="submit">Ingresar</button>
+        <p class="help-text">¿Olvidaste tu contraseña? Contacta a soporte TI.</p>
+      </form>
+    </div>
+  </section>
+
+  <!-- SHELL PRINCIPAL -->
+  <section id="app-shell" class="app-shell hidden">
+    <header class="mobile-topbar">
+      <div class="mobile-brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="m9 15 2 2 4-4"/></svg>
+        </span>
+        <div class="mobile-brand-text">
+          <span class="mobile-brand-title">CertIA</span>
+          <span class="mobile-brand-sub">Revisión de certificados</span>
+        </div>
+      </div>
+      <div class="mobile-top-actions">
+        <span class="mobile-user-pill">
+          <span class="user-avatar" id="mobile-user-initials">MG</span>
+          <span id="mobile-user-short">M. González</span>
+        </span>
+        <button class="mobile-logout-btn" type="button" onclick="cerrarSesion()">Salir</button>
+      </div>
+    </header>
+
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="m9 15 2 2 4-4"/></svg>
+        </span>
+        <div>
+          <p class="title">CertIA</p>
+          <p class="subtitle">Revisión de certificados</p>
+        </div>
+      </div>
+      <button class="nav-item active" data-view="subir" onclick="irVista('subir')">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <span>Subir certificado</span>
+      </button>
+      <button class="nav-item" data-view="historial" onclick="irVista('historial')">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        <span>Historial</span>
+      </button>
+      <button class="nav-item" data-view="correccion" onclick="irVista('correccion')">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+        <span>Corrección</span>
+      </button>
+      <button class="nav-item" data-view="metricas" onclick="irVista('metricas')">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        <span>Métricas</span>
+      </button>
+      <div class="sidebar-spacer"></div>
+      <div class="sidebar-user">
+        <div class="sidebar-user-row">
+          <span class="user-avatar" id="user-initials">MG</span>
+          <div class="sidebar-user-info">
+            <span class="name" id="user-nombre">Marcela González</span>
+            <span class="role" id="user-cargo">Secretaría académica · Informática</span>
+          </div>
+        </div>
+        <button class="logout-link" type="button" onclick="cerrarSesion()">Cerrar sesión</button>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <!-- PANTALLA 2: SUBIR CERTIFICADO -->
+      <div id="view-subir" class="view-pane">
+        <div class="page-header">
+          <h1>Subir certificado</h1>
+          <p>Sube el certificado que adjuntó el estudiante. CertIA detecta el tipo y extrae los datos.</p>
+        </div>
+
+        <div class="card upload-card" style="margin-top: 20px;">
+          <div id="dropzone" class="dropzone" ondragover="onDragOver(event)" ondragleave="onDragLeave(event)" ondrop="onDrop(event)">
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#1f3864" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.75;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            <p class="dropzone-title">Arrastra aquí el PDF o la foto del certificado</p>
+            <p class="dropzone-sub">PDF, JPG o PNG · máximo 10 MB</p>
+            <input id="file-input" type="file" accept=".pdf,.jpg,.jpeg,.png,.docx,.txt" class="hidden" onchange="onFileSelected(event)" />
+            <button type="button" class="btn btn-secondary" onclick="document.getElementById('file-input').click()">Seleccionar archivo</button>
+          </div>
+
+          <div class="file-bar" id="file-bar">
+            <span class="fname" id="file-name">foto_certificado_alumno_regular.jpg</span>
+            <span class="fsize" id="file-size">1,8 MB</span>
+            <span class="badge badge-ocr" id="file-badge">Imagen: se usará OCR + IA</span>
+          </div>
+
+          <div class="field">
+            <label>Tipo de certificado</label>
+            <div class="chip-group" id="tipo-chips">
+              <button type="button" class="chip active" onclick="seleccionarTipo(this, 'Detectar automáticamente')">Detectar automáticamente</button>
+              <button type="button" class="chip" onclick="seleccionarTipo(this, 'Notas')">Notas</button>
+              <button type="button" class="chip" onclick="seleccionarTipo(this, 'Alumno regular')">Alumno regular</button>
+            </div>
+          </div>
+
+          <label class="consent-row">
+            <input id="consent-check" type="checkbox" checked />
+            <span>El estudiante autorizó el tratamiento de sus datos para este trámite (Ley 21.719).</span>
+          </label>
+
+          <div class="actions-end" style="padding-top: 0;">
+            <button id="btn-procesar" type="button" class="btn btn-primary" onclick="procesarCertificado()">Procesar certificado</button>
+          </div>
+        </div>
+
+        <div class="tip-banner" style="margin-top: 20px;">
+          Consejo: si es una foto, usa buena luz y encuadra el documento completo. Si la imagen no se puede leer, CertIA te pedirá una nueva.
+        </div>
+      </div>
+
+      <!-- PANTALLA 3: RESULTADO DE LA IA -->
+      <div id="view-resultado" class="view-pane hidden">
+        <div class="page-header-row">
+          <h1 style="margin:0; font-size:24px; font-weight:700;">Resultado de la extracción</h1>
+          <span class="badge badge-neutral" id="res-meta-badge">Alumno regular · foto · procesado en 6 s</span>
+        </div>
+
+        <div class="result-grid" style="margin-top: 16px;">
+          <div class="preview-card" id="res-preview"></div>
+          <div class="fields-card">
+            <div class="fields-top">
+              <span class="badge badge-ok-strong" id="res-conf-badge">Confianza global 93 %</span>
+              <span class="fields-summary" id="res-summary">11 de 12 campos OK · 1 requiere revisión</span>
+            </div>
+            <div id="res-fields-list"></div>
+            <details id="res-texto-detalle" class="ocr-details hidden">
+              <summary>Ver texto extraído (OCR)</summary>
+              <pre id="res-texto-crudo"></pre>
+            </details>
+            <div class="actions-end">
+              <button type="button" class="btn btn-secondary" onclick="irACorreccion()">Corregir campo marcado</button>
+              <button type="button" class="btn btn-primary" onclick="validarYGuardar()">Validar y guardar</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PANTALLA 4: HISTORIAL -->
+      <div id="view-historial" class="view-pane hidden">
+        <div class="page-header">
+          <h1>Historial de certificados</h1>
+          <p>Todos los certificados procesados y quién los validó.</p>
+        </div>
+
+        <div class="filters-bar" style="margin-top: 20px;">
+          <input id="hist-q" class="input search-input" type="text" placeholder="Buscar por nombre o RUT…" oninput="cargarHistorial()" />
+          <select id="hist-tipo" class="select-filter" onchange="cargarHistorial()">
+            <option value="todos">Tipo: todos</option>
+            <option value="Alumno regular">Alumno regular</option>
+            <option value="Notas">Notas</option>
+          </select>
+          <select id="hist-estado" class="select-filter" onchange="cargarHistorial()">
+            <option value="todos">Estado: todos</option>
+            <option value="Validado">Validado</option>
+            <option value="Corregido">Corregido</option>
+            <option value="Ilegible">Ilegible</option>
+            <option value="Pendiente">Pendiente</option>
+          </select>
+          <select id="hist-rango" class="select-filter">
+            <option>Últimos 7 días</option>
+            <option>Últimos 30 días</option>
+          </select>
+          <button type="button" class="btn btn-secondary btn-mini" onclick="exportarHistorial()">Exportar CSV</button>
+        </div>
+
+        <div class="table-card" style="margin-top: 20px;">
+          <table>
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Estudiante</th>
+                <th>RUT</th>
+                <th>Tipo</th>
+                <th>Estado</th>
+                <th>Revisión</th>
+                <th>Validó</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="hist-tbody"></tbody>
+          </table>
+        </div>
+
+        <div id="hist-cards" class="hist-cards"></div>
+        <div id="hist-pagination" class="hist-pagination"></div>
+
+        <div class="tip-banner" style="margin-top: 20px;">
+          Por privacidad, la imagen del certificado se elimina al validarlo. Solo se guardan los datos extraídos (cifrados), el tiempo de revisión y quién lo validó.
+        </div>
+      </div>
+
+      <!-- PANTALLA 5: CORRECCIÓN DE CAMPO -->
+      <div id="view-correccion" class="view-pane hidden">
+        <div class="page-header">
+          <h1>Corregir campo marcado</h1>
+          <p id="corr-subtitle">Camila Rojas Pérez · Alumno regular · 1 campo requiere revisión</p>
+        </div>
+
+        <div class="correction-grid" style="margin-top: 20px;">
+          <div class="card">
+            <p class="preview-label">Zona del documento donde está el campo</p>
+            <div class="snippet-box" id="corr-snippet">
+              <span>…conducente al Título Profesional Ingeniero en Informática, cuya duración es de 8 semestres.</span>
+              <div class="snippet-highlight">Vigencia: durante el Segundo Semestre Académico del año 2O26.</div>
+              <span>Se extiende el presente certificado a solicitud del interesado…</span>
+            </div>
+          </div>
+
+          <div class="card correction-card">
+            <div class="page-header-row">
+              <strong style="font-size: 18px;" id="corr-field-name">Vigencia</strong>
+              <span class="badge badge-warn" id="corr-conf-badge">Confianza 62 %</span>
+            </div>
+
+            <div class="reason-box">
+              <span class="title">¿Por qué se marcó?</span>
+              <span class="desc" id="corr-reason">La validación de fecha falló: el año leído contiene la letra “O” en vez de un cero (2O26). Puede ser un reflejo en la foto.</span>
+            </div>
+
+            <div class="field">
+              <label>Valor leído por la IA</label>
+              <input id="corr-ai-val" class="input input-readonly" type="text" readonly value="Segundo semestre 2O26" />
+            </div>
+
+            <div class="field">
+              <label for="corr-new-val">Valor correcto</label>
+              <input id="corr-new-val" class="input" type="text" value="Segundo semestre 2026" oninput="validarCampoEnVivo()" />
+            </div>
+
+            <div class="page-header-row">
+              <span class="badge badge-ok" id="corr-live-badge">Validación de fecha: OK</span>
+              <span class="help-text" id="corr-live-text">Vigente para el semestre actual</span>
+            </div>
+
+            <div style="flex:1;"></div>
+
+            <div class="actions-end">
+              <button type="button" class="btn btn-secondary" onclick="marcarIlegible()">Marcar como ilegible</button>
+              <button type="button" class="btn btn-primary" onclick="guardarCorreccion()">Guardar corrección</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PANTALLA 6: PANEL DE MÉTRICAS -->
+      <div id="view-metricas" class="view-pane hidden">
+        <div class="page-header">
+          <h1>Panel de métricas</h1>
+          <p id="met-semana">Semana del 23 al 29 de noviembre · comparación con la línea base</p>
+        </div>
+
+        <div class="kpi-grid" style="margin-top: 20px;" id="met-kpis"></div>
+
+        <div class="metrics-bottom" style="margin-top: 20px;">
+          <div class="card chart-card">
+            <h3 class="chart-title">Tiempo promedio de revisión por semana (min)</h3>
+            <div class="bars-area" id="met-bars"></div>
+            <p class="help-text" style="font-size: 12px;">Meta: 1:00 min por certificado. La línea base viene de la medición propia del equipo (25 certificados).</p>
+          </div>
+
+          <div class="card side-metrics" id="met-side"></div>
+        </div>
+      </div>
+    </main>
+
+    <nav class="mobile-bottom-nav" aria-label="Navegación principal">
+      <button class="mobile-nav-item active" data-view="subir" onclick="irVista('subir')">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <span>Subir</span>
+      </button>
+      <button class="mobile-nav-item" data-view="historial" onclick="irVista('historial')">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        <span>Historial</span>
+      </button>
+      <button class="mobile-nav-item" data-view="correccion" onclick="irVista('correccion')">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+        <span>Corrección</span>
+      </button>
+      <button class="mobile-nav-item" data-view="metricas" onclick="irVista('metricas')">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        <span>Métricas</span>
+      </button>
+    </nav>
+  </section>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    const state = {
+      token: localStorage.getItem('certia_token') || null,
+      histPage: 1,
+      histItems: [],
+      usuario: { nombre: 'Marcela González', corto: 'M. González', cargo: 'Secretaría académica · Informática' },
+      tipoSeleccionado: 'Detectar automáticamente',
+      archivoActual: null,
+      certificadoActual: null,
+      campoEnCorreccion: null,
+    };
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => t.classList.add('hidden'), 3200);
+    }
+
+    async function apiFetch(url, options = {}) {
+      const headers = new Headers(options.headers || {});
+      if (state.token) {
+        headers.set('Authorization', `Bearer ${state.token}`);
+      }
+      const resp = await fetch(url, { ...options, headers });
+      if (resp.status === 401) {
+        cerrarSesion();
+        showToast('Tu sesión expiró o no es válida. Inicia sesión nuevamente.');
+        throw new Error('Sesión expirada');
+      }
+      return resp;
+    }
+
+    function aplicarUsuarioUI(usuario) {
+      state.usuario = usuario;
+      const iniciales = (usuario.nombre || 'MG')
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map(p => p[0].toUpperCase())
+        .join('');
+      document.getElementById('user-nombre').textContent = usuario.nombre;
+      document.getElementById('user-cargo').textContent = usuario.cargo;
+      document.getElementById('user-initials').textContent = iniciales;
+      document.getElementById('mobile-user-initials').textContent = iniciales;
+      document.getElementById('mobile-user-short').textContent = usuario.corto || usuario.nombre;
+      document.getElementById('view-login').classList.add('hidden');
+      document.getElementById('app-shell').classList.remove('hidden');
+    }
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      if (!state.token) return;
+      try {
+        const resp = await fetch('/api/sesion', {
+          headers: { 'Authorization': `Bearer ${state.token}` },
+        });
+        if (!resp.ok) {
+          localStorage.removeItem('certia_token');
+          state.token = null;
+          return;
+        }
+        const data = await resp.json();
+        aplicarUsuarioUI(data.usuario);
+        irVista('subir');
+      } catch {
+        // Si falla la red, mantener en login
+      }
+    });
+
+    async function iniciarSesion(e) {
+      e.preventDefault();
+      const correo = document.getElementById('login-correo').value;
+      const contrasena = document.getElementById('login-pass').value;
+      const btn = document.getElementById('btn-login');
+      btn.disabled = true;
+      try {
+        const resp = await fetch('/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ correo, contrasena }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.detail || 'Error al iniciar sesión');
+        state.token = data.token;
+        localStorage.setItem('certia_token', data.token);
+        aplicarUsuarioUI(data.usuario);
+        irVista('subir');
+      } catch (err) {
+        showToast(err.message);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function cerrarSesion() {
+      state.token = null;
+      state.usuario = null;
+      localStorage.removeItem('certia_token');
+      document.getElementById('app-shell').classList.add('hidden');
+      document.getElementById('view-login').classList.remove('hidden');
+    }
+
+    function irVista(vista) {
+      document.querySelectorAll('.view-pane').forEach(el => el.classList.add('hidden'));
+      document.getElementById(`view-${vista}`).classList.remove('hidden');
+
+      const navMap = { subir: 'subir', resultado: 'subir', historial: 'historial', correccion: 'correccion', metricas: 'metricas' };
+      document.querySelectorAll('.nav-item, .mobile-nav-item').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.view === navMap[vista]);
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+
+      if (vista === 'historial') cargarHistorial();
+      if (vista === 'metricas') cargarMetricas();
+      if (vista === 'correccion') renderCorreccion();
+    }
+
+    function onDragOver(e) {
+      e.preventDefault();
+      document.getElementById('dropzone').classList.add('dragover');
+    }
+    function onDragLeave() {
+      document.getElementById('dropzone').classList.remove('dragover');
+    }
+    function onDrop(e) {
+      e.preventDefault();
+      document.getElementById('dropzone').classList.remove('dragover');
+      if (e.dataTransfer.files.length > 0) setArchivo(e.dataTransfer.files[0]);
+    }
+    function onFileSelected(e) {
+      if (e.target.files.length > 0) setArchivo(e.target.files[0]);
+    }
+    function setArchivo(file) {
+      state.archivoActual = file;
+      const mb = (file.size / (1024 * 1024)).toFixed(1).replace('.', ',');
+      document.getElementById('file-name').textContent = file.name;
+      document.getElementById('file-size').textContent = `${mb} MB`;
+      const isImg = /\.(jpg|jpeg|png|webp)$/i.test(file.name);
+      const badge = document.getElementById('file-badge');
+      badge.textContent = isImg ? 'Imagen: se usará OCR + IA' : 'Documento digital: extracción directa';
+      badge.className = isImg ? 'badge badge-ocr' : 'badge badge-ok';
+    }
+
+    function seleccionarTipo(btn, tipo) {
+      state.tipoSeleccionado = tipo;
+      document.querySelectorAll('#tipo-chips .chip').forEach(c => c.classList.remove('active'));
+      btn.classList.add('active');
+    }
+
+    async function procesarCertificado() {
+      if (!document.getElementById('consent-check').checked) {
+        showToast('Debes confirmar el consentimiento Ley 21.719 antes de procesar.');
+        return;
+      }
+      const btn = document.getElementById('btn-procesar');
+      btn.disabled = true;
+      btn.textContent = 'Procesando...';
+      try {
+        const fd = new FormData();
+        fd.append('tipo_documento', state.tipoSeleccionado);
+        if (state.archivoActual) fd.append('archivo', state.archivoActual);
+
+        const resp = await apiFetch('/api/certificados/procesar', { method: 'POST', body: fd });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.detail || 'Error al procesar el certificado');
+
+        state.certificadoActual = data;
+        renderResultado();
+        irVista('resultado');
+      } catch (err) {
+        showToast(err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Procesar certificado';
+      }
+    }
+
+    function renderResultado() {
+      const c = state.certificadoActual;
+      if (!c) return;
+      document.getElementById('res-meta-badge').textContent = `${c.tipo} · ${c.origen} · procesado en ${c.tiempo_proceso_s} s`;
+
+      const confBadge = document.getElementById('res-conf-badge');
+      confBadge.textContent = `Confianza global ${c.confianza_global} %`;
+      confBadge.className = c.confianza_global >= 85 ? 'badge badge-ok-strong' : 'badge badge-warn';
+
+      const revTxt = c.requieren_revision === 1 ? '1 requiere revisión' : `${c.requieren_revision} requieren revisión`;
+      document.getElementById('res-summary').textContent = `${c.campos_ok} de ${c.total_campos} campos OK · ${revTxt}`;
+
+      const lineas = c.vista_previa || [];
+      const previewHtml = ['<p class="preview-label">Vista previa del documento</p>']
+        .concat(lineas.map((l, idx) => {
+          if (idx === 0) return `<p class="preview-inst">${escapeHtml(l)}</p>`;
+          if (idx === 1) return `<p class="preview-num">${escapeHtml(l)}</p>`;
+          if (idx === 2) return `<p class="preview-title">${escapeHtml(l)}</p>`;
+          if (/vigencia|2O26/i.test(l) && c.requieren_revision > 0) {
+            return `<div class="preview-doubt">${escapeHtml(l)}</div>`;
+          }
+          return `<p class="preview-body">${escapeHtml(l)}</p>`;
+        }))
+        .join('');
+      document.getElementById('res-preview').innerHTML = previewHtml;
+
+      document.getElementById('res-fields-list').innerHTML = c.campos.map(f => {
+        const badgeCls = f.revisar ? 'badge-warn' : 'badge-ok';
+        const badgeTxt = f.revisar ? `${f.confianza} % · revisar` : `${f.confianza} %`;
+        return `
+          <div class="field-row ${f.revisar ? 'flagged' : ''}" onclick="seleccionarCampoParaCorregir('${escapeHtml(f.clave)}')" style="cursor:pointer;">
+            <span class="k">${escapeHtml(f.etiqueta)}</span>
+            <span class="v">${escapeHtml(f.valor)}</span>
+            <span class="badge ${badgeCls}">${escapeHtml(badgeTxt)}</span>
+          </div>
+        `;
+      }).join('');
+
+      const textoExtraido = c.texto_extraido || c.texto_crudo || '';
+      const detalleTexto = document.getElementById('res-texto-detalle');
+      if (textoExtraido) {
+        document.getElementById('res-texto-crudo').textContent = textoExtraido;
+        detalleTexto.classList.remove('hidden');
+      } else {
+        document.getElementById('res-texto-crudo').textContent = '';
+        detalleTexto.classList.add('hidden');
+      }
+    }
+
+    function seleccionarCampoParaCorregir(clave) {
+      if (!state.certificadoActual) return;
+      state.campoEnCorreccion = state.certificadoActual.campos.find(f => f.clave === clave) || null;
+      irVista('correccion');
+    }
+
+    function irACorreccion() {
+      if (state.certificadoActual) {
+        state.campoEnCorreccion = state.certificadoActual.campos.find(f => f.revisar) || state.certificadoActual.campos[8];
+      }
+      irVista('correccion');
+    }
+
+    function renderCorreccion() {
+      const c = state.certificadoActual;
+      const campo = state.campoEnCorreccion || (c && (c.campos.find(f => f.revisar) || c.campos[8]));
+      if (!c || !campo) {
+        document.getElementById('corr-subtitle').textContent = 'Camila Rojas Pérez · Alumno regular · 1 campo requiere revisión';
+        return;
+      }
+      state.campoEnCorreccion = campo;
+      const est = c.estudiante || 'Estudiante';
+      document.getElementById('corr-subtitle').textContent = `${est} · ${c.tipo} · ${c.requieren_revision} campo requiere revisión`;
+      document.getElementById('corr-field-name').textContent = campo.etiqueta;
+      document.getElementById('corr-conf-badge').textContent = `Confianza ${campo.confianza} %`;
+      document.getElementById('corr-reason').textContent = campo.motivo || 'Campo seleccionado manualmente para verificación.';
+      document.getElementById('corr-ai-val').value = campo.valor;
+      document.getElementById('corr-new-val').value = String(campo.valor).replace(/2O(\d{2})/g, '20$1');
+      validarCampoEnVivo();
+    }
+
+    function validarCampoEnVivo() {
+      const val = document.getElementById('corr-new-val').value.trim();
+      const badge = document.getElementById('corr-live-badge');
+      const txt = document.getElementById('corr-live-text');
+      const tieneErrorO = /2O\d{2}/.test(val);
+      if (!val || tieneErrorO) {
+        badge.className = 'badge badge-warn';
+        badge.textContent = 'Validación de fecha: revisar';
+        txt.textContent = tieneErrorO ? 'Aún contiene letra "O" en lugar de cero' : 'Ingresa un valor válido';
+      } else {
+        badge.className = 'badge badge-ok';
+        badge.textContent = 'Validación de fecha: OK';
+        txt.textContent = 'Vigente para el semestre actual';
+      }
+    }
+
+    async function guardarCorreccion() {
+      if (!state.certificadoActual || !state.campoEnCorreccion) {
+        showToast('Procesa primero un certificado para guardar correcciones.');
+        return;
+      }
+      const valor_nuevo = document.getElementById('corr-new-val').value.trim();
+      const resp = await apiFetch(`/api/certificados/${state.certificadoActual.id}/corregir`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          clave_campo: state.campoEnCorreccion.clave,
+          valor_nuevo,
+          usuario: state.usuario.corto,
+        }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) return showToast(data.detail || 'Error al guardar corrección');
+      state.certificadoActual = data;
+      renderResultado();
+      showToast('Corrección guardada.');
+      irVista('resultado');
+    }
+
+    async function marcarIlegible() {
+      if (!state.certificadoActual) {
+        showToast('Procesa primero un certificado.');
+        return;
+      }
+      const resp = await apiFetch(`/api/certificados/${state.certificadoActual.id}/corregir`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          clave_campo: state.campoEnCorreccion?.clave || 'vigencia',
+          ilegible: true,
+          usuario: state.usuario.corto,
+        }),
+      });
+      if (resp.ok) {
+        showToast('Certificado marcado como ilegible. Se solicitará nueva foto.');
+        irVista('historial');
+      }
+    }
+
+    async function validarYGuardar() {
+      if (!state.certificadoActual) return;
+      const resp = await apiFetch(`/api/certificados/${state.certificadoActual.id}/validar`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ usuario: state.usuario.corto }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) return showToast(data.detail || 'Error al validar');
+      state.certificadoActual = data;
+      showToast('Certificado validado y guardado en el historial.');
+      irVista('historial');
+    }
+
+    const HIST_PAGE_SIZE = 5;
+
+    function renderHistorialPagina() {
+      const items = state.histItems || [];
+      const totalPages = Math.max(1, Math.ceil(items.length / HIST_PAGE_SIZE));
+      if (state.histPage > totalPages) state.histPage = totalPages;
+      if (state.histPage < 1) state.histPage = 1;
+
+      const start = (state.histPage - 1) * HIST_PAGE_SIZE;
+      const pageItems = items.slice(start, start + HIST_PAGE_SIZE);
+
+      const badgeMap = {
+        Validado: 'badge-ok',
+        Corregido: 'badge-corregido',
+        Ilegible: 'badge-bad',
+        Pendiente: 'badge-warn',
+      };
+
+      document.getElementById('hist-tbody').innerHTML = pageItems.map(row => `
+        <tr>
+          <td>${escapeHtml(row.fecha)}</td>
+          <td class="student">${escapeHtml(row.estudiante)}</td>
+          <td>${escapeHtml(row.rut)}</td>
+          <td>${escapeHtml(row.tipo)}</td>
+          <td><span class="badge ${badgeMap[row.estado] || 'badge-neutral'}">${escapeHtml(row.estado)}</span></td>
+          <td>${escapeHtml(row.revision)}</td>
+          <td>${escapeHtml(row.valido)}</td>
+          <td>
+            <div class="row-actions">
+              <button type="button" class="btn btn-secondary btn-mini" onclick="verDetalleCertificado('${encodeURIComponent(row.id)}')">Ver detalle</button>
+              <button type="button" class="btn btn-danger btn-mini" onclick="eliminarCertificado('${encodeURIComponent(row.id)}')">Eliminar</button>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+
+      document.getElementById('hist-cards').innerHTML = pageItems.length
+        ? pageItems.map(row => `
+          <div class="hist-card">
+            <div class="hist-card-top">
+              <div>
+                <div class="hist-card-name">${escapeHtml(row.estudiante)}</div>
+                <div class="hist-card-rut">${escapeHtml(row.rut)} · ${escapeHtml(row.tipo)}</div>
+              </div>
+              <span class="badge ${badgeMap[row.estado] || 'badge-neutral'}">${escapeHtml(row.estado)}</span>
+            </div>
+            <div class="hist-card-meta">
+              <span><strong>Fecha:</strong> ${escapeHtml(row.fecha)}</span>
+              <span><strong>Revisión:</strong> ${escapeHtml(row.revision)}</span>
+              <span><strong>Validó:</strong> ${escapeHtml(row.valido)}</span>
+            </div>
+            <div class="row-actions">
+              <button type="button" class="btn btn-secondary btn-mini" onclick="verDetalleCertificado('${encodeURIComponent(row.id)}')">Ver detalle</button>
+              <button type="button" class="btn btn-danger btn-mini" onclick="eliminarCertificado('${encodeURIComponent(row.id)}')">Eliminar</button>
+            </div>
+          </div>
+        `).join('')
+        : '<div class="hist-card" style="text-align:center;color:var(--muted);">No hay certificados que coincidan con el filtro.</div>';
+
+      document.getElementById('hist-pagination').innerHTML = `
+        <span>Mostrando ${items.length ? start + 1 : 0}–${Math.min(start + HIST_PAGE_SIZE, items.length)} de ${items.length}</span>
+        <div class="hist-page-btns">
+          <button class="btn-secondary" type="button" onclick="cambiarPaginaHist(-1)" ${state.histPage <= 1 ? 'disabled' : ''}>Anterior</button>
+          <span>Página ${state.histPage} de ${totalPages}</span>
+          <button class="btn-secondary" type="button" onclick="cambiarPaginaHist(1)" ${state.histPage >= totalPages ? 'disabled' : ''}>Siguiente</button>
+        </div>
+      `;
+    }
+
+    function cambiarPaginaHist(delta) {
+      state.histPage += delta;
+      renderHistorialPagina();
+    }
+
+    async function verDetalleCertificado(id) {
+      try {
+        const resp = await apiFetch(`/api/certificados/${id}`);
+        if (resp.status === 404) {
+          showToast('Este registro es del historial base y no tiene detalle disponible.');
+          return;
+        }
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.detail || 'No se pudo abrir el certificado');
+        state.certificadoActual = data;
+        renderResultado();
+        irVista('resultado');
+      } catch (err) {
+        if (err.message !== 'Sesión expirada') showToast(err.message);
+      }
+    }
+
+    async function eliminarCertificado(id) {
+      try {
+        const resp = await apiFetch(`/api/certificados/${id}`, { method: 'DELETE' });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.detail || 'No se pudo eliminar el certificado');
+        showToast('Certificado eliminado.');
+        await cargarHistorial();
+      } catch (err) {
+        if (err.message !== 'Sesión expirada') showToast(err.message);
+      }
+    }
+
+    async function exportarHistorial() {
+      const q = encodeURIComponent(document.getElementById('hist-q').value);
+      const tipo = encodeURIComponent(document.getElementById('hist-tipo').value);
+      const estado = encodeURIComponent(document.getElementById('hist-estado').value);
+      try {
+        const resp = await apiFetch(`/api/historial/exportar?q=${q}&tipo=${tipo}&estado=${estado}`);
+        if (!resp.ok) throw new Error('No se pudo exportar el historial');
+        const blob = await resp.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'historial_certia.csv';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('Historial exportado en CSV.');
+      } catch (err) {
+        showToast(err.message);
+      }
+    }
+
+    async function cargarHistorial() {
+      const q = encodeURIComponent(document.getElementById('hist-q').value);
+      const tipo = encodeURIComponent(document.getElementById('hist-tipo').value);
+      const estado = encodeURIComponent(document.getElementById('hist-estado').value);
+      const resp = await apiFetch(`/api/historial?q=${q}&tipo=${tipo}&estado=${estado}`);
+      const data = await resp.json();
+      state.histItems = data.items || [];
+      state.histPage = 1;
+      renderHistorialPagina();
+    }
+
+    async function cargarMetricas() {
+      const resp = await apiFetch('/api/metricas');
+      const data = await resp.json();
+      document.getElementById('met-semana').textContent = data.semana;
+      const k = data.kpis;
+      document.getElementById('met-kpis').innerHTML = `
+        <div class="kpi-card">
+          <span class="lbl">Tiempo promedio por certificado</span>
+          <span class="val">${escapeHtml(k.tiempo_promedio)}</span>
+          <span class="sub">Línea base ${escapeHtml(k.linea_base_tiempo)} · Meta ${escapeHtml(k.meta_tiempo)}</span>
+          <span class="badge badge-ok">Meta cumplida</span>
+        </div>
+        <div class="kpi-card">
+          <span class="lbl">Documentos con error</span>
+          <span class="val">${escapeHtml(k.docs_error)}</span>
+          <span class="sub">Línea base ${escapeHtml(k.linea_base_error)} · Meta ${escapeHtml(k.meta_error)}</span>
+          <span class="badge badge-ok">Meta cumplida</span>
+        </div>
+        <div class="kpi-card">
+          <span class="lbl">Certificados procesados</span>
+          <span class="val">${escapeHtml(k.procesados)}</span>
+          <span class="sub">esta semana · ${escapeHtml(k.notas)} notas / ${escapeHtml(k.alumno_regular)} alumno regular</span>
+        </div>
+        <div class="kpi-card">
+          <span class="lbl">Campos corregidos por personas</span>
+          <span class="val">${escapeHtml(k.campos_corregidos_pct)}</span>
+          <span class="sub">${escapeHtml(k.campos_corregidos_detalle)}</span>
+        </div>
+      `;
+
+      const maxMin = Math.max(...data.serie_semanal.map(s => s.minutos), 4);
+      document.getElementById('met-bars').innerHTML = data.serie_semanal.map((s, idx) => {
+        const h = Math.round((s.minutos / maxMin) * 210);
+        return `
+          <div class="bar-col">
+            <span class="bar-val">${escapeHtml(s.tiempo)}</span>
+            <div class="bar-rect ${idx === 0 ? 'base' : ''}" style="height:${h}px;"></div>
+            <span class="bar-lbl">${escapeHtml(s.etiqueta)}</span>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('met-side').innerHTML = `
+        <h3 class="chart-title">Por tipo de certificado</h3>
+        ${data.por_tipo.map(t => `
+          <div class="metric-line">
+            <span class="name">${escapeHtml(t.tipo)}</span>
+            <span class="val">${escapeHtml(t.actual)}</span>
+            <span class="base">${escapeHtml(t.base)}</span>
+          </div>
+        `).join('')}
+        <div class="hr-line"></div>
+        <h3 class="chart-title">Ruta de procesamiento</h3>
+        ${data.rutas.map(r => `
+          <div class="metric-line">
+            <span class="name">${escapeHtml(r.nombre)}</span>
+            <span class="val">${escapeHtml(r.porcentaje)}</span>
+          </div>
+        `).join('')}
+      `;
+    }
+  </script>
+</body>
+</html>
