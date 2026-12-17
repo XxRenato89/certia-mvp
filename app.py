@@ -70,107 +70,33 @@ INDEX_FILE = BASE_DIR / "public" / "index.html"
 if not INDEX_FILE.exists():
     INDEX_FILE = BASE_DIR / "index.html"
 
-TEXTO_EJEMPLO_ALUMNO_REGULAR = (
-    "INSTITUTO PROFESIONAL (EJEMPLO)\n"
-    "N° 15020341\n"
-    "CERTIFICADO ALUMNO\n"
-    "Se certifica que Camila Andrea Rojas Pérez, Cédula de Identidad N° 18.234.567-9, "
-    "es alumna regular en la jornada Diurna del Programa de Estudio Ingeniería en Informática, "
-    "conducente al Título Profesional Ingeniero en Informática, cuya duración es de 8 semestres.\n"
-    "Vigencia: durante el Segundo Semestre Académico del año 2O26.\n"
-    "Se extiende el presente certificado a solicitud del interesado.\n"
-    "Los Ángeles, 18 de noviembre de 2026\n"
-    "Código de verificación: 7A2F91C04B3E55D1"
-)
+DATA_DIR = BASE_DIR / "data"
+try:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    STORE_FILE = DATA_DIR / "certificados.json"
+except OSError:
+    STORE_FILE = Path("/tmp/certia_certificados.json")
 
-HISTORIAL_INICIAL: list[dict[str, Any]] = [
-    {
-        "id": "cert-001",
-        "fecha": "29-11 10:42",
-        "estudiante": "Camila Rojas Pérez",
-        "rut": "18.234.567-9",
-        "tipo": "Alumno regular",
-        "estado": "Corregido",
-        "revision": "1:12",
-        "revision_seg": 72,
-        "valido": "M. González",
-        "ruta": "Foto/escaneo (OCR + IA)",
-    },
-    {
-        "id": "cert-002",
-        "fecha": "29-11 10:31",
-        "estudiante": "Tomás Fuentes Lagos",
-        "rut": "20.115.832-4",
-        "tipo": "Notas",
-        "estado": "Validado",
-        "revision": "0:47",
-        "revision_seg": 47,
-        "valido": "M. González",
-        "ruta": "PDF digital (reglas)",
-    },
-    {
-        "id": "cert-003",
-        "fecha": "29-11 10:18",
-        "estudiante": "Javiera Muñoz Soto",
-        "rut": "19.402.776-1",
-        "tipo": "Notas",
-        "estado": "Validado",
-        "revision": "0:52",
-        "revision_seg": 52,
-        "valido": "P. Herrera",
-        "ruta": "PDF digital (reglas)",
-    },
-    {
-        "id": "cert-004",
-        "fecha": "29-11 09:57",
-        "estudiante": "Diego Sepúlveda Vera",
-        "rut": "21.003.459-K",
-        "tipo": "Alumno regular",
-        "estado": "Validado",
-        "revision": "0:31",
-        "revision_seg": 31,
-        "valido": "P. Herrera",
-        "ruta": "PDF digital (reglas)",
-    },
-    {
-        "id": "cert-005",
-        "fecha": "29-11 09:40",
-        "estudiante": "Fernanda Castro Ríos",
-        "rut": "20.687.120-3",
-        "tipo": "Notas",
-        "estado": "Ilegible",
-        "revision": "—",
-        "revision_seg": None,
-        "valido": "M. González",
-        "ruta": "Foto/escaneo (OCR + IA)",
-    },
-    {
-        "id": "cert-006",
-        "fecha": "29-11 09:22",
-        "estudiante": "Benjamín Torres Paz",
-        "rut": "19.958.214-7",
-        "tipo": "Alumno regular",
-        "estado": "Validado",
-        "revision": "0:35",
-        "revision_seg": 35,
-        "valido": "M. González",
-        "ruta": "PDF digital (reglas)",
-    },
-    {
-        "id": "cert-007",
-        "fecha": "29-11 09:05",
-        "estudiante": "Antonia Vidal Mora",
-        "rut": "20.341.905-2",
-        "tipo": "Notas",
-        "estado": "Pendiente",
-        "revision": "—",
-        "revision_seg": None,
-        "valido": "—",
-        "ruta": "Foto/escaneo (OCR + IA)",
-    },
-]
 
-CERTIFICADOS_STORE: dict[str, dict[str, Any]] = {}
+def _cargar_store() -> dict[str, dict[str, Any]]:
+    if STORE_FILE.exists():
+        try:
+            data = json.loads(STORE_FILE.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                return data
+        except Exception:
+            pass
+    return {}
+
+
+def _guardar_store() -> None:
+    try:
+        STORE_FILE.write_text(json.dumps(CERTIFICADOS_STORE, ensure_ascii=False, indent=2), encoding="utf-8")
+    except OSError:
+        pass
+
+
+CERTIFICADOS_STORE: dict[str, dict[str, Any]] = _cargar_store()
 
 
 class LoginPayload(BaseModel):
@@ -378,13 +304,24 @@ def extraer_campos_certificado(texto: str, tipo_solicitado: str, ruta: str) -> d
         texto_norm,
         "",
     )
-    fecha_emision = _buscar(
-        r",\s*(\d{1,2}\s+de\s+[a-z]+\s+de\s+\d{4}|\d{2}-\d{2}-\d{4})",
+    fecha_emision_raw = _buscar(
+        r",\s*(\d{1,2}\s+de\s+[a-záéíóú]+\s+de\s+\d{4}|\d{2}[-/]\d{2}[-/]\d{4})",
         texto_norm,
         "",
     )
-    if "noviembre" in fecha_emision.lower():
-        fecha_emision = "18-11-2026"
+    meses_es = {
+        "enero": "01", "febrero": "02", "marzo": "03", "abril": "04",
+        "mayo": "05", "junio": "06", "julio": "07", "agosto": "08",
+        "septiembre": "09", "setiembre": "09", "octubre": "10",
+        "noviembre": "11", "diciembre": "12",
+    }
+    fecha_emision = fecha_emision_raw
+    m_fecha_es = re.match(r"^(\d{1,2})\s+de\s+([a-záéíóú]+)\s+de\s+(\d{4})$", fecha_emision_raw.lower())
+    if m_fecha_es:
+        dia, mes_txt, anio = m_fecha_es.groups()
+        mes_num = meses_es.get(mes_txt)
+        if mes_num:
+            fecha_emision = f"{int(dia):02d}-{mes_num}-{anio}"
 
     codigo_verif = _buscar(
         r"Código de verificación:\s*([A-Z0-9-]{6,32})",
@@ -474,16 +411,15 @@ def salud() -> dict[str, str]:
 
 @app.post("/api/login")
 def login(payload: LoginPayload) -> dict[str, Any]:
-    correo = payload.correo.strip().lower()
-    if "@" not in correo or len(payload.contrasena.strip()) < 4:
-        raise HTTPException(status_code=400, detail="Ingresa un correo institucional y contraseña válidos (mínimo 4 caracteres).")
-    nombre = "Marcela González" if "gonzalez" in correo else correo.split("@")[0].replace(".", " ").title()
-    inicial = f"{nombre.split()[0][0]}. {nombre.split()[-1]}" if " " in nombre else nombre
+    usuario_in = payload.correo.strip().lower()
+    contrasena_in = payload.contrasena.strip()
+    if usuario_in != "user" or contrasena_in != "user123":
+        raise HTTPException(status_code=401, detail="Usuario o contraseña incorrectos.")
     usuario = {
-        "nombre": nombre,
-        "corto": inicial,
-        "cargo": "Secretaría académica · Informática",
-        "correo": correo,
+        "nombre": "Usuario Demo",
+        "corto": "Usuario",
+        "cargo": "Operador · Secretaría Académica",
+        "correo": "user",
     }
     token = crear_token_sesion(usuario)
     return {
@@ -503,6 +439,10 @@ def logout() -> dict[str, bool]:
     return {"ok": True}
 
 
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
+TIPOS_DOCUMENTO_VALIDOS = {"Detectar automáticamente", "Alumno regular", "Notas"}
+
+
 @app.post("/api/certificados/procesar")
 async def procesar_certificado(
     tipo_documento: str = Form("Detectar automáticamente"),
@@ -510,24 +450,30 @@ async def procesar_certificado(
     archivo: UploadFile | None = File(None),
     usuario: dict[str, Any] = Depends(require_session),
 ) -> dict[str, Any]:
+    if tipo_documento not in TIPOS_DOCUMENTO_VALIDOS:
+        raise HTTPException(status_code=400, detail="Tipo de documento no válido.")
+
     inicio = time.perf_counter()
     ruta = "PDF digital (reglas)"
-    nombre_archivo = "certificado_digital.pdf"
 
     if archivo and archivo.filename:
         contenido = await archivo.read()
+        if not contenido:
+            raise HTTPException(status_code=400, detail="El archivo enviado está vacío.")
+        if len(contenido) > MAX_UPLOAD_BYTES:
+            raise HTTPException(status_code=413, detail="El archivo supera el límite máximo permitido de 10 MB.")
         texto, ruta = extraer_texto_archivo(archivo.filename, contenido)
-        nombre_archivo = archivo.filename
+        nombre_archivo = Path(archivo.filename).name
     elif texto_manual.strip():
         texto = texto_manual.strip()
+        if len(texto) < 20:
+            raise HTTPException(status_code=400, detail="El texto ingresado es demasiado corto (mínimo 20 caracteres).")
         nombre_archivo = "Texto ingresado"
     else:
-        texto = TEXTO_EJEMPLO_ALUMNO_REGULAR
-        nombre_archivo = "foto_certificado_alumno_regular.jpg"
-        ruta = "Foto/escaneo (OCR + IA)"
+        raise HTTPException(status_code=400, detail="Debes adjuntar un archivo (PDF, imagen, DOCX o TXT) o pegar el texto del certificado.")
 
     extraccion = extraer_campos_certificado(texto, tipo_documento, ruta)
-    elapsed_s = max(1, round(time.perf_counter() - inicio + (5 if "OCR" in ruta else 1)))
+    elapsed_s = max(1, round(time.perf_counter() - inicio))
 
     cert_id = f"cert-{uuid.uuid4().hex[:6]}"
     rut_campo = next((c for c in extraccion["campos"] if c["clave"] == "rut"), None)
@@ -551,6 +497,7 @@ async def procesar_certificado(
         **extraccion,
     }
     CERTIFICADOS_STORE[cert_id] = registro
+    _guardar_store()
     return registro
 
 
@@ -561,7 +508,7 @@ def obtener_historial(
     estado: str = "todos",
     usuario: dict[str, Any] = Depends(require_session),
 ) -> dict[str, Any]:
-    items = list(CERTIFICADOS_STORE.values()) + HISTORIAL_INICIAL
+    items = sorted(CERTIFICADOS_STORE.values(), key=lambda x: x.get("creado_ts", 0), reverse=True)
     q_low = q.strip().lower()
     filtrados = []
     for item in items:
@@ -600,7 +547,10 @@ def eliminar_certificado(
     cert_id: str,
     usuario: dict[str, Any] = Depends(require_session),
 ) -> dict[str, bool]:
-    CERTIFICADOS_STORE.pop(cert_id, None)
+    eliminado = CERTIFICADOS_STORE.pop(cert_id, None)
+    if not eliminado:
+        raise HTTPException(status_code=404, detail="Certificado no encontrado.")
+    _guardar_store()
     return {"ok": True}
 
 
@@ -611,7 +561,7 @@ def exportar_historial(
     estado: str = "todos",
     usuario: dict[str, Any] = Depends(require_session),
 ) -> Response:
-    items = list(CERTIFICADOS_STORE.values()) + HISTORIAL_INICIAL
+    items = sorted(CERTIFICADOS_STORE.values(), key=lambda x: x.get("creado_ts", 0), reverse=True)
     q_low = q.strip().lower()
     filtrados = []
     for item in items:
@@ -656,31 +606,46 @@ def corregir_campo(
 
     if payload.ilegible:
         cert["estado"] = "Ilegible"
-        cert["valido"] = payload.usuario
+        cert["valido"] = usuario.get("corto") or payload.usuario
         cert["revision"] = "—"
+        _guardar_store()
         return cert
 
     valor_nuevo = (payload.valor_nuevo or "").strip()
     if not valor_nuevo:
         raise HTTPException(status_code=400, detail="Ingresa el valor corregido.")
 
-    for campo in cert["campos"]:
-        if campo["clave"] == payload.clave_campo:
-            campo["valor"] = valor_nuevo
-            campo["confianza"] = 100
-            campo["revisar"] = False
-            campo["motivo"] = ""
-            campo["corregido"] = True
-            if campo["clave"] == "rut":
-                campo["valor_puro"] = valor_nuevo.split()[0]
-                cert["rut"] = campo["valor_puro"]
-            elif campo["clave"] == "nombre":
-                cert["estudiante"] = valor_nuevo
+    campo_obj = next((c for c in cert["campos"] if c["clave"] == payload.clave_campo), None)
+    if not campo_obj:
+        raise HTTPException(status_code=400, detail=f"Campo '{payload.clave_campo}' no existe en el certificado.")
+
+    if payload.clave_campo == "rut":
+        rut_limpio = valor_nuevo.split()[0]
+        if not validar_rut_chileno(rut_limpio):
+            raise HTTPException(status_code=400, detail="El RUT ingresado no es válido (revisa el dígito verificador).")
+        valor_nuevo = rut_limpio
+    elif payload.clave_campo == "nro_certificado" and not re.search(r"\d{3,}", valor_nuevo):
+        raise HTTPException(status_code=400, detail="El número de certificado debe contener al menos 3 dígitos.")
+    elif payload.clave_campo == "fecha_emision":
+        if not re.match(r"^(\d{2}[-/]\d{2}[-/]\d{4}|\d{1,2}\s+de\s+[a-záéíóú]+\s+de\s+\d{4})$", valor_nuevo.lower()):
+            raise HTTPException(status_code=400, detail="Formato de fecha inválido. Usa DD-MM-AAAA o '18 de noviembre de 2026'.")
+
+    campo_obj["valor"] = valor_nuevo
+    campo_obj["confianza"] = 100
+    campo_obj["revisar"] = False
+    campo_obj["motivo"] = ""
+    campo_obj["corregido"] = True
+    if campo_obj["clave"] == "rut":
+        campo_obj["valor_puro"] = valor_nuevo
+        cert["rut"] = valor_nuevo
+    elif campo_obj["clave"] == "nombre":
+        cert["estudiante"] = valor_nuevo
 
     cert["requieren_revision"] = sum(1 for c in cert["campos"] if c["revisar"])
     cert["campos_ok"] = len(cert["campos"]) - cert["requieren_revision"]
     cert["confianza_global"] = round(sum(c["confianza"] for c in cert["campos"]) / len(cert["campos"]))
     cert["tuvo_correccion"] = True
+    _guardar_store()
     return cert
 
 
@@ -693,54 +658,85 @@ def validar_certificado(
     cert = CERTIFICADOS_STORE.get(cert_id)
     if not cert:
         raise HTTPException(status_code=404, detail="Certificado no encontrado en la sesión actual.")
+    if cert.get("estado") == "Ilegible":
+        raise HTTPException(status_code=400, detail="Un certificado marcado como Ilegible no puede validarse.")
+    pendientes = [c["etiqueta"] for c in cert.get("campos", []) if c.get("revisar")]
+    if pendientes:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Aún hay {len(pendientes)} campo(s) por revisar antes de validar: {', '.join(pendientes[:4])}.",
+        )
 
-    seg = max(18, round(time.time() - cert["creado_ts"]))
+    seg = max(1, round(time.time() - cert["creado_ts"]))
     mins, secs = divmod(seg, 60)
     cert["estado"] = "Corregido" if cert.get("tuvo_correccion") else "Validado"
     cert["revision"] = f"{mins}:{secs:02d}"
     cert["revision_seg"] = seg
-    cert["valido"] = payload.usuario
-    # Por privacidad, se limpia el texto crudo de la imagen tras validar
+    cert["valido"] = usuario.get("corto") or payload.usuario
     cert["imagen_eliminada"] = True
+    _guardar_store()
     return cert
 
 
 @app.get("/api/metricas")
 def obtener_metricas(usuario: dict[str, Any] = Depends(require_session)) -> dict[str, Any]:
-    extra = len(CERTIFICADOS_STORE)
-    procesados = 142 + extra
-    notas_count = 81 + sum(1 for c in CERTIFICADOS_STORE.values() if c["tipo"] == "Notas")
-    ar_count = 61 + sum(1 for c in CERTIFICADOS_STORE.values() if c["tipo"] == "Alumno regular")
+    certs = list(CERTIFICADOS_STORE.values())
+    total = len(certs)
+    notas_count = sum(1 for c in certs if c.get("tipo") == "Notas")
+    ar_count = sum(1 for c in certs if c.get("tipo") == "Alumno regular")
+
+    tiempos = [c["revision_seg"] for c in certs if isinstance(c.get("revision_seg"), (int, float))]
+    if tiempos:
+        prom_seg = round(sum(tiempos) / len(tiempos))
+        p_min, p_sec = divmod(prom_seg, 60)
+        tiempo_promedio = f"{p_min}:{p_sec:02d} min"
+    else:
+        tiempo_promedio = "—"
+
+    con_error = sum(1 for c in certs if c.get("estado") == "Ilegible" or c.get("requieren_revision", 0) > 0)
+    docs_error_pct = f"{round((con_error / total) * 100)} %" if total else "0 %"
+
+    total_campos = sum(len(c.get("campos", [])) for c in certs)
+    corregidos_campos = sum(1 for c in certs for f in c.get("campos", []) if f.get("corregido"))
+    campos_corregidos_pct = f"{(corregidos_campos / total_campos) * 100:.1f} %".replace(".", ",") if total_campos else "0 %"
+
+    def _prom_tipo(nombre_tipo: str) -> str:
+        t_tipo = [c["revision_seg"] for c in certs if c.get("tipo") == nombre_tipo and isinstance(c.get("revision_seg"), (int, float))]
+        if not t_tipo:
+            return "—"
+        pm, ps = divmod(round(sum(t_tipo) / len(t_tipo)), 60)
+        return f"{pm}:{ps:02d} min"
+
+    pdf_count = sum(1 for c in certs if "PDF" in c.get("ruta", ""))
+    ocr_count = sum(1 for c in certs if "OCR" in c.get("ruta", ""))
+    ilegible_count = sum(1 for c in certs if c.get("estado") == "Ilegible")
 
     return {
-        "semana": "Semana del 23 al 29 de noviembre · comparación con la línea base",
+        "semana": "Métricas en tiempo real · registros procesados",
         "kpis": {
-            "tiempo_promedio": "0:58 min",
-            "linea_base_tiempo": "3:40",
+            "tiempo_promedio": tiempo_promedio,
+            "linea_base_tiempo": "Sin datos" if not tiempos else f"{len(tiempos)} revisados",
             "meta_tiempo": "≤ 1:00",
-            "docs_error": "7 %",
-            "linea_base_error": "52 %",
+            "docs_error": docs_error_pct,
+            "linea_base_error": f"{con_error} de {total}" if total else "0 de 0",
             "meta_error": "< 10 %",
-            "procesados": procesados,
+            "procesados": total,
             "notas": notas_count,
             "alumno_regular": ar_count,
-            "campos_corregidos_pct": "4,1 %",
-            "campos_corregidos_detalle": f"{70 + sum(1 for c in CERTIFICADOS_STORE.values() if c.get('tuvo_correccion'))} de {1704 + extra * 12} campos revisados",
+            "campos_corregidos_pct": campos_corregidos_pct,
+            "campos_corregidos_detalle": f"{corregidos_campos} de {total_campos} campos revisados",
         },
         "serie_semanal": [
-            {"etiqueta": "Línea base", "tiempo": "3:40", "minutos": 3.67},
-            {"etiqueta": "Sem. 1", "tiempo": "2:10", "minutos": 2.17},
-            {"etiqueta": "Sem. 2", "tiempo": "1:32", "minutos": 1.53},
-            {"etiqueta": "Sem. 3", "tiempo": "1:08", "minutos": 1.13},
-            {"etiqueta": "Sem. 4", "tiempo": "0:58", "minutos": 0.97},
+            {"etiqueta": f"#{i+1}", "tiempo": c.get("revision", "—"), "minutos": round((c.get("revision_seg") or 0) / 60, 2)}
+            for i, c in enumerate(certs[-5:])
         ],
         "por_tipo": [
-            {"tipo": "Notas", "actual": "1:24 min", "base": "base 5:05"},
-            {"tipo": "Alumno regular", "actual": "0:39 min", "base": "base 2:07"},
+            {"tipo": "Notas", "actual": _prom_tipo("Notas"), "base": f"{notas_count} docs"},
+            {"tipo": "Alumno regular", "actual": _prom_tipo("Alumno regular"), "base": f"{ar_count} docs"},
         ],
         "rutas": [
-            {"nombre": "PDF digital (reglas)", "porcentaje": "64 %"},
-            {"nombre": "Foto/escaneo (OCR + IA)", "porcentaje": "36 %"},
-            {"nombre": "Pedidos de nueva foto", "porcentaje": "3 %"},
+            {"nombre": "PDF digital (reglas)", "porcentaje": f"{round((pdf_count / total) * 100) if total else 0} %"},
+            {"nombre": "Foto/escaneo (OCR + IA)", "porcentaje": f"{round((ocr_count / total) * 100) if total else 0} %"},
+            {"nombre": "Marcados ilegibles", "porcentaje": f"{round((ilegible_count / total) * 100) if total else 0} %"},
         ],
     }
