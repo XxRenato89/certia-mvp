@@ -201,6 +201,12 @@ def extraer_texto_archivo(nombre: str, contenido: bytes) -> tuple[str, str]:
     if ext == ".pdf":
         try:
             reader = PdfReader(io.BytesIO(contenido))
+            if reader.is_encrypted:
+                if reader.decrypt("") == 0:
+                    raise HTTPException(
+                        status_code=400,
+                        detail="El PDF está protegido con contraseña. Sube una versión sin clave o una foto/captura del certificado.",
+                    )
             texto = "\n".join(page.extract_text() or "" for page in reader.pages).strip()
             if len(texto) < 30:
                 texto_ocr = _ocr_remoto(nombre, contenido)
