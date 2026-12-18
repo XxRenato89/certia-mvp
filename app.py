@@ -17,8 +17,9 @@ from pathlib import Path
 from typing import Any
 
 from docx import Document
-from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
-from fastapi.responses import HTMLResponse, Response
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
+from fastapi.responses import HTMLResponse, JSONResponse, Response
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from pydantic import BaseModel
 from pypdf import PdfReader
 
@@ -431,6 +432,15 @@ def extraer_campos_certificado(texto: str, tipo_solicitado: str, ruta: str) -> d
 @app.get("/", response_class=HTMLResponse)
 def home() -> str:
     return INDEX_FILE.read_text(encoding="utf-8")
+
+
+@app.exception_handler(StarletteHTTPException)
+async def custom_http_exception_handler(request: Request, exc: StarletteHTTPException) -> Response:
+    if exc.status_code == 404 and not request.url.path.startswith("/api/"):
+        not_found_file = Path(__file__).parent / "public" / "404.html"
+        if not_found_file.exists():
+            return HTMLResponse(content=not_found_file.read_text(encoding="utf-8"), status_code=404)
+    return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
 
 
 @app.get("/api/salud")
