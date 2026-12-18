@@ -7,6 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
   <style>
     :root {
       --navy: #1f3864;
@@ -1330,7 +1331,7 @@
       document.getElementById('file-size').textContent = `${mb} MB`;
       const isImg = /\.(jpg|jpeg|png|webp)$/i.test(file.name);
       const badge = document.getElementById('file-badge');
-      badge.textContent = isImg ? 'Imagen: se usará OCR + IA' : 'Documento digital: extracción directa';
+      badge.textContent = isImg ? 'Imagen: se usará Tesseract OCR (en navegador)' : 'Documento digital: extracción directa';
       badge.className = isImg ? 'badge badge-ocr' : 'badge badge-ok';
     }
 
@@ -1351,8 +1352,33 @@
       try {
         const fd = new FormData();
         fd.append('tipo_documento', state.tipoSeleccionado);
-        if (state.archivoActual) fd.append('archivo', state.archivoActual);
+        const archivo = state.archivoActual;
+        const esImagen = archivo && /\.(jpg|jpeg|png|webp)$/i.test(archivo.name);
 
+        if (esImagen) {
+          if (typeof Tesseract === 'undefined') {
+            throw new Error('Tesseract OCR aún está cargando. Intenta de nuevo en unos segundos.');
+          }
+          btn.textContent = 'Tesseract OCR: iniciando...';
+          const result = await Tesseract.recognize(archivo, 'spa', {
+            logger: m => {
+              if (m.status === 'recognizing text' && typeof m.progress === 'number') {
+                btn.textContent = `Tesseract OCR: ${Math.round(m.progress * 100)}%`;
+              }
+            }
+          });
+          const textoOcr = (result?.data?.text || '').trim();
+          if (textoOcr.length < 15) {
+            throw new Error('Tesseract no detectó texto legible en la imagen. Intenta con una foto más nítida o un PDF digital.');
+          }
+          fd.append('texto_manual', textoOcr);
+          fd.append('nombre_archivo_form', archivo.name);
+          fd.append('origen_ocr', 'tesseract');
+        } else if (archivo) {
+          fd.append('archivo', archivo);
+        }
+
+        btn.textContent = 'Extrayendo campos...';
         const resp = await apiFetch('/api/certificados/procesar', { method: 'POST', body: fd });
         const data = await resp.json();
         if (!resp.ok) throw new Error(data.detail || 'Error al procesar el certificado');

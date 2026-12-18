@@ -133,68 +133,6 @@ def validar_rut_chileno(rut_raw: str) -> bool:
     return dv == esperado
 
 
-def _ocr_remoto(nombre: str, contenido: bytes) -> str:
-    """Ejecuta OCR real usando OCR.space sobre imágenes o PDFs escaneados."""
-    api_key = os.getenv("OCR_SPACE_API_KEY", "helloworld")
-    boundary = f"----CertIABoundary{uuid.uuid4().hex}"
-    ext = Path(nombre).suffix.lower().lstrip(".") or "png"
-    mime = "application/pdf" if ext == "pdf" else f"image/{'jpeg' if ext == 'jpg' else ext}"
-
-    partes: list[bytes] = []
-    campos = {
-        "apikey": api_key,
-        "language": "spa",
-        "OCREngine": "2",
-        "isOverlayRequired": "false",
-        "scale": "true",
-    }
-    for k, v in campos.items():
-        partes.append(f"--{boundary}\r\nContent-Disposition: form-data; name=\"{k}\"\r\n\r\n{v}\r\n".encode("utf-8"))
-
-    partes.append(
-        (
-            f"--{boundary}\r\n"
-            f"Content-Disposition: form-data; name=\"file\"; filename=\"{Path(nombre).name}\"\r\n"
-            f"Content-Type: {mime}\r\n\r\n"
-        ).encode("utf-8")
-    )
-    partes.append(contenido)
-    partes.append(f"\r\n--{boundary}--\r\n".encode("utf-8"))
-    body = b"".join(partes)
-
-    req = urllib.request.Request(
-        "https://api.ocr.space/parse/image",
-        data=body,
-        headers={
-            "Content-Type": f"multipart/form-data; boundary={boundary}",
-            "User-Agent": "CertIA-MVP/1.0",
-        },
-        method="POST",
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=25) as resp:
-            data = json.loads(resp.read().decode("utf-8", errors="replace"))
-    except urllib.error.URLError as exc:
-        raise HTTPException(status_code=502, detail=f"Error conectando al motor OCR: {exc.reason}") from exc
-    except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"Error inesperado en OCR: {exc}") from exc
-
-    if data.get("IsErroredOnProcessing"):
-        err_msg = data.get("ErrorMessage") or ["No se pudo procesar la imagen con OCR."]
-        if isinstance(err_msg, list):
-            err_msg = "; ".join(str(x) for x in err_msg)
-        raise HTTPException(status_code=422, detail=f"Motor OCR: {err_msg}")
-
-    resultados = data.get("ParsedResults") or []
-    texto = "\n".join(r.get("ParsedText", "") for r in resultados).strip()
-    if len(texto) < 15:
-        raise HTTPException(
-            status_code=422,
-            detail="El OCR no detectó texto legible en el archivo. Intenta con una foto más nítida o un PDF digital.",
-        )
-    return texto
-
-
 def extraer_texto_archivo(nombre: str, contenido: bytes) -> tuple[str, str]:
     ext = Path(nombre).suffix.lower()
     if ext in {".txt", ".md"}:
@@ -210,8 +148,10 @@ def extraer_texto_archivo(nombre: str, contenido: bytes) -> tuple[str, str]:
                     )
             texto = "\n".join(page.extract_text() or "" for page in reader.pages).strip()
             if len(texto) < 30:
-                texto_ocr = _ocr_remoto(nombre, contenido)
-                return texto_ocr, "Foto/escaneo (OCR + IA)"
+                raise HTTPException(
+                    status_code=422,
+                    detail="El PDF no contiene texto digital (parece escaneado). Sube una foto/captura (JPG/PNG) para procesarlo con Tesseract OCR.",
+                )
             return texto, "PDF digital (reglas)"
         except HTTPException:
             raise
@@ -228,8 +168,10 @@ def extraer_texto_archivo(nombre: str, contenido: bytes) -> tuple[str, str]:
         except Exception as exc:
             raise HTTPException(status_code=400, detail=f"No se pudo leer el DOCX: {exc}") from exc
     if ext in {".jpg", ".jpeg", ".png", ".webp"}:
-        texto_ocr = _ocr_remoto(nombre, contenido)
-        return texto_ocr, "Foto/escaneo (OCR + IA)"
+        raise HTTPException(
+            status_code=422,
+            detail="Las imágenes se procesan con Tesseract OCR directamente desde la interfaz web de CertIA.",
+        )
     raise HTTPException(status_code=400, detail=f"Formato no soportado: {ext}. Usa PDF, JPG, PNG, DOCX o TXT.")
 
 
@@ -540,6 +482,8 @@ TIPOS_DOCUMENTO_VALIDOS = {"Detectar automáticamente", "Alumno regular", "Notas
 async def procesar_certificado(
     tipo_documento: str = Form("Detectar automáticamente"),
     texto_manual: str = Form(""),
+    nombre_archivo_form: str = Form(""),
+    origen_ocr: str = Form(""),
     archivo: UploadFile | None = File(None),
     usuario: dict[str, Any] = Depends(require_session),
 ) -> dict[str, Any]:
@@ -559,9 +503,11 @@ async def procesar_certificado(
         nombre_archivo = Path(archivo.filename).name
     elif texto_manual.strip():
         texto = texto_manual.strip()
-        if len(texto) < 20:
-            raise HTTPException(status_code=400, detail="El texto ingresado es demasiado corto (mínimo 20 caracteres).")
-        nombre_archivo = "Texto ingresado"
+        if len(texto) < 15:
+            raise HTTPException(status_code=400, detail="El texto extraído es demasiado corto (mínimo 15 caracteres).")
+        nombre_archivo = Path(nombre_archivo_form).name if nombre_archivo_form.strip() else "Texto ingresado"
+        if origen_ocr.strip().lower() == "tesseract":
+            ruta = "Foto/escaneo (Tesseract OCR)"
     else:
         raise HTTPException(status_code=400, detail="Debes adjuntar un archivo (PDF, imagen, DOCX o TXT) o pegar el texto del certificado.")
 
