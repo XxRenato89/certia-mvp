@@ -1,44 +1,27 @@
-# CertIA — Revisión Automática de Certificados Institucionales (MVP)
+# CertIA (MVP)
 
-Aplicación web y API REST para la validación automática de certificados institucionales (PDF, DOCX, TXT e imágenes JPG/PNG/WEBP) mediante extracción OCR en la nube (OCR.space) y verificación de campos clave con revisión humana (*Human-in-the-Loop*).
+Aplicación web y API para extraer y validar certificados institucionales (PDF, DOCX, TXT e imágenes) con OCR local (Tesseract.js) y revisión humana.
 
-- **Producción:** https://mvp-one-eta.vercel.app
+- **Producción:** https://certia-mvp-gold.vercel.app
 - **Evaluación:** Sumativa 4 · IA Aplicada (INACAP)
 
-## Requisitos
+## Ejecución local
 
-- Python 3.12+
-- [uv](https://docs.astral.sh/uv/) (gestor de paquetes recomendado) o `pip`
+Requisitos: Python 3.12+ y [uv](https://docs.astral.sh/uv/).
 
-## Instalación y ejecución local
+```powershell
+uv sync
+uv run uvicorn app:app --host 127.0.0.1 --port 8010
+```
 
-1. Clonar o ubicarse en la carpeta del proyecto:
-   ```powershell
-   cd mvp
-   ```
+Abrir en http://127.0.0.1:8010.
 
-2. Instalar dependencias con `uv`:
-   ```powershell
-   uv sync
-   ```
-   *(Alternativa con pip: `pip install -r requirements.txt`)*
+Variable opcional: `AUTH_SECRET` para firma HMAC-SHA256 de tokens de sesión.
 
-3. (Opcional) Configurar variables de entorno si se desea usar clave propia:
-   - `OCR_SPACE_API_KEY`: clave de OCR.space (incluye clave de respaldo para pruebas).
-   - `AUTH_SECRET`: secreto para firma HMAC-SHA256 de tokens de sesión.
+## Funcionalidades
 
-4. Iniciar el servidor local:
-   ```powershell
-   uv run uvicorn app:app --host 127.0.0.1 --port 8010
-   ```
-
-5. Abrir en el navegador:
-   - http://127.0.0.1:8010
-
-## Funcionalidades principales
-
-- **Autenticación:** Inicio de sesión con tokens `Authorization: Bearer` firmados con HMAC-SHA256.
-- **Carga y análisis:** Soporte para PDF, DOCX, TXT e imágenes; rechazo automático de documentos que no corresponden a certificados.
-- **Visor OCR:** Despliegue del texto crudo extraído para auditoría del revisor.
-- **Historial y exportación:** Búsqueda, filtros, vista de detalle, eliminación y exportación a CSV.
-- **Corrección humana y métricas:** Edición manual de campos detectados y panel de métricas en tiempo real.
+- Autenticación con tokens Bearer (HMAC-SHA256).
+- Carga y validación automática de certificados (rechaza documentos que no corresponden).
+- Visor OCR del texto extraído para auditoría.
+- Historial con búsqueda, filtros, detalle, eliminación y exportación a CSV.
+- Corrección manual de campos y panel de métricas en tiempo real.
