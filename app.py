@@ -220,7 +220,7 @@ def extraer_campos_certificado(texto: str, tipo_solicitado: str, ruta: str) -> d
     else:
         tipo_detectado = "Documento no reconocido (no es certificado)"
 
-    nro_cert = _buscar(r"N[°º]\s*(\d{5,12})", texto_norm, "")
+    nro_cert = _buscar(r"(?:N[°º]\s*|Folio\s*[:#]?\s*|Certificado\s+N[°º]?\s*)(\d{4,12})", texto_norm, "")
     nombre = _buscar(
         r"(?:certifica que|estudiante|nombre[:\s]+)\s*([A-ZÁÉÍÓÚÑ][a-záéíóúñ]+(?:\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+){1,4})",
         texto_norm,
@@ -231,7 +231,7 @@ def extraer_campos_certificado(texto: str, tipo_solicitado: str, ruta: str) -> d
     rut_ok = validar_rut_chileno(rut) if rut else False
 
     institucion = _buscar(
-        r"^(.*?(?:instituto|universidad|inacap|cft)[^\n]*)",
+        r"((?:Instituto(?:\s+Profesional)?|Universidad|Centro\s+de\s+Formación\s+Técnica|INACAP|CFT|Duoc\s*UC)[^\n]{0,60})",
         texto_norm,
         "",
     )
@@ -262,12 +262,12 @@ def extraer_campos_certificado(texto: str, tipo_solicitado: str, ruta: str) -> d
     )
 
     ciudad = _buscar(
-        r"\n([A-ZÁÉÍÓÚÑ][a-záéíóúñ]+(?:\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+)?),\s*\d{1,2}\s+de\s+[a-z]+\s+de\s+\d{4}",
+        r"(?:^|\n)\s*([A-ZÁÉÍÓÚÑ][a-záéíóúñ]+(?:\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+)?),?\s*\d{1,2}\s+de\s+[a-záéíóú]+\s+de\s+\d{4}",
         texto_norm,
         "",
     )
     fecha_emision_raw = _buscar(
-        r",\s*(\d{1,2}\s+de\s+[a-záéíóú]+\s+de\s+\d{4}|\d{2}[-/]\d{2}[-/]\d{4})",
+        r",?\s*(\d{1,2}\s+de\s+[a-záéíóú]+\s+de\s+\d{4}|\d{2}[-/]\d{2}[-/]\d{4})",
         texto_norm,
         "",
     )
@@ -286,12 +286,12 @@ def extraer_campos_certificado(texto: str, tipo_solicitado: str, ruta: str) -> d
             fecha_emision = f"{int(dia):02d}-{mes_num}-{anio}"
 
     codigo_verif = _buscar(
-        r"Código de verificación:\s*([A-Z0-9-]{6,32})",
+        r"(?:Código(?:\s+de)?\s+verificación|C[oó]d\.?\s*verif(?:icaci[oó]n)?\.?|C[oó]digo\s+de\s+validaci[oó]n)\s*[:=\-]?\s*([A-Z0-9-]{6,32})",
         texto_norm,
         "",
     )
     promedio_raw = _buscar(
-        r"(?:Promedio(?:\s+(?:general|final|acumulado|ponderado|de notas))?|P\.?\s*G\.?)\s*[:=\-]?\s*([1-7][.,]\d{1,2})",
+        r"(?:Promedio(?:\s+(?:general|final|acumulado|ponderado|de notas))?|Prom\.?|Nota\s+final|P\.?\s*G\.?)\s*[:=\-]?\s*([1-7][.,]\d{1,2})",
         texto_norm,
         "",
     )
@@ -309,49 +309,64 @@ def extraer_campos_certificado(texto: str, tipo_solicitado: str, ruta: str) -> d
             "motivo": "" if encontrado else "Campo no encontrado en el documento.",
         }
 
-    campos = [
-        _campo("nro_certificado", "N° certificado", nro_cert, 99),
-        _campo("nombre", "Nombre", nombre, 98),
-        {
-            "clave": "rut",
-            "etiqueta": "RUT",
-            "valor": (
-                f"{rut}  ({'dígito verificador OK' if rut_ok else 'revisar dígito verificador'})"
-                if rut
-                else "No detectado"
-            ),
-            "valor_puro": rut or "—",
-            "confianza": (99 if rut_ok else 64) if rut else 0,
-            "revisar": (not rut_ok) if rut else True,
-            "motivo": (
-                ""
-                if (rut and rut_ok)
-                else ("El dígito verificador del RUT no coincide con el cálculo módulo 11." if rut else "No se encontró un RUT válido en el documento.")
-            ),
-        },
-        _campo("institucion", "Institución", institucion, 97),
-        _campo("programa", "Programa", programa, 98),
-        _campo("titulo", "Título", titulo, 96),
-        _campo("jornada", "Jornada", jornada, 97),
-        _campo("duracion", "Duración", duracion, 95),
-        {
-            "clave": "vigencia",
-            "etiqueta": "Vigencia",
-            "valor": vigencia if vigencia else "No detectado",
-            "confianza": (62 if vigencia_dudosa else 96) if vigencia else 0,
-            "revisar": vigencia_dudosa or not bool(vigencia),
-            "motivo": (
-                "La validación de fecha falló: el año leído contiene la letra “O” en vez de un cero (2O26). Puede ser un reflejo en la foto."
-                if vigencia_dudosa
-                else ("" if vigencia else "Campo no encontrado en el documento.")
-            ),
-        },
-        _campo("ciudad", "Ciudad", ciudad, 94),
-        _campo("fecha_emision", "Fecha de emisión", fecha_emision, 97),
-        _campo("codigo_verificacion", "Código verificación", codigo_verif, 91),
-    ]
-    if tipo_detectado == "Notas" or promedio_num is not None:
-        campos.append(_campo("promedio", "Promedio", promedio_str, 96))
+    campo_rut = {
+        "clave": "rut",
+        "etiqueta": "RUT",
+        "valor": (
+            f"{rut}  ({'dígito verificador OK' if rut_ok else 'revisar dígito verificador'})"
+            if rut
+            else "No detectado"
+        ),
+        "valor_puro": rut or "—",
+        "confianza": (99 if rut_ok else 64) if rut else 0,
+        "revisar": (not rut_ok) if rut else True,
+        "motivo": (
+            ""
+            if (rut and rut_ok)
+            else ("El dígito verificador del RUT no coincide con el cálculo módulo 11." if rut else "No se encontró un RUT válido en el documento.")
+        ),
+    }
+
+    if tipo_detectado == "Notas":
+        campos = [
+            _campo("nro_certificado", "N° certificado", nro_cert, 99),
+            _campo("nombre", "Nombre", nombre, 98),
+            campo_rut,
+            _campo("institucion", "Institución", institucion, 97),
+            _campo("programa", "Programa", programa, 98),
+            _campo("promedio", "Promedio", promedio_str, 96),
+            _campo("ciudad", "Ciudad", ciudad, 94),
+            _campo("fecha_emision", "Fecha de emisión", fecha_emision, 97),
+            _campo("codigo_verificacion", "Código verificación", codigo_verif, 91),
+        ]
+    else:
+        campos = [
+            _campo("nro_certificado", "N° certificado", nro_cert, 99),
+            _campo("nombre", "Nombre", nombre, 98),
+            campo_rut,
+            _campo("institucion", "Institución", institucion, 97),
+            _campo("programa", "Programa", programa, 98),
+            _campo("titulo", "Título", titulo, 96),
+            _campo("jornada", "Jornada", jornada, 97),
+            _campo("duracion", "Duración", duracion, 95),
+            {
+                "clave": "vigencia",
+                "etiqueta": "Vigencia",
+                "valor": vigencia if vigencia else "No detectado",
+                "confianza": (62 if vigencia_dudosa else 96) if vigencia else 0,
+                "revisar": vigencia_dudosa or not bool(vigencia),
+                "motivo": (
+                    "La validación de fecha falló: el año leído contiene la letra “O” en vez de un cero (2O26). Puede ser un reflejo en la foto."
+                    if vigencia_dudosa
+                    else ("" if vigencia else "Campo no encontrado en el documento.")
+                ),
+            },
+            _campo("ciudad", "Ciudad", ciudad, 94),
+            _campo("fecha_emision", "Fecha de emisión", fecha_emision, 97),
+            _campo("codigo_verificacion", "Código verificación", codigo_verif, 91),
+        ]
+        if promedio_num is not None:
+            campos.append(_campo("promedio", "Promedio", promedio_str, 96))
 
     confianza_global = round(sum(c["confianza"] for c in campos) / len(campos))
     requieren_revision = sum(1 for c in campos if c["revisar"])
