@@ -237,6 +237,19 @@ def _buscar(patron: str, texto: str, default: str = "") -> str:
     return m.group(1).strip() if m else default
 
 
+def _parsear_promedio(valor: str) -> float | None:
+    m = re.search(r"\b([1-7][.,]\d{1,2})\b", str(valor or ""))
+    if not m:
+        return None
+    try:
+        num = float(m.group(1).replace(",", "."))
+    except ValueError:
+        return None
+    if 1.0 <= num <= 7.0:
+        return round(num, 2)
+    return None
+
+
 def extraer_campos_certificado(texto: str, tipo_solicitado: str, ruta: str) -> dict[str, Any]:
     texto_norm = re.sub(r"[ \t]+", " ", texto).strip()
     lower = texto_norm.lower()
@@ -334,6 +347,13 @@ def extraer_campos_certificado(texto: str, tipo_solicitado: str, ruta: str) -> d
         texto_norm,
         "",
     )
+    promedio_raw = _buscar(
+        r"(?:Promedio(?:\s+(?:general|final|acumulado|ponderado|de notas))?|P\.?\s*G\.?)\s*[:=\-]?\s*([1-7][.,]\d{1,2})",
+        texto_norm,
+        "",
+    )
+    promedio_num = _parsear_promedio(promedio_raw)
+    promedio_str = f"{promedio_num:.2f}".replace(".", ",") if promedio_num is not None else ""
 
     def _campo(clave: str, etiqueta: str, valor: str, conf_ok: int) -> dict[str, Any]:
         encontrado = bool(valor.strip())
@@ -387,6 +407,8 @@ def extraer_campos_certificado(texto: str, tipo_solicitado: str, ruta: str) -> d
         _campo("fecha_emision", "Fecha de emisión", fecha_emision, 97),
         _campo("codigo_verificacion", "Código verificación", codigo_verif, 91),
     ]
+    if tipo_detectado == "Notas" or promedio_num is not None:
+        campos.append(_campo("promedio", "Promedio", promedio_str, 96))
 
     confianza_global = round(sum(c["confianza"] for c in campos) / len(campos))
     requieren_revision = sum(1 for c in campos if c["revisar"])
@@ -399,6 +421,7 @@ def extraer_campos_certificado(texto: str, tipo_solicitado: str, ruta: str) -> d
         "campos_ok": len(campos) - requieren_revision,
         "total_campos": len(campos),
         "requieren_revision": requieren_revision,
+        "promedio": promedio_num,
         "campos": campos,
         "vista_previa": lineas_preview,
         "texto_crudo": texto_norm,
@@ -635,6 +658,12 @@ def corregir_campo(
     elif payload.clave_campo == "fecha_emision":
         if not re.match(r"^(\d{2}[-/]\d{2}[-/]\d{4}|\d{1,2}\s+de\s+[a-záéíóú]+\s+de\s+\d{4})$", valor_nuevo.lower()):
             raise HTTPException(status_code=400, detail="Formato de fecha inválido. Usa DD-MM-AAAA o '18 de noviembre de 2026'.")
+    elif payload.clave_campo == "promedio":
+        prom_num = _parsear_promedio(valor_nuevo)
+        if prom_num is None:
+            raise HTTPException(status_code=400, detail="El promedio debe ser una nota válida entre 1,0 y 7,0.")
+        valor_nuevo = f"{prom_num:.2f}".replace(".", ",")
+        cert["promedio"] = prom_num
 
     campo_obj["valor"] = valor_nuevo
     campo_obj["confianza"] = 100
@@ -704,7 +733,9 @@ def obtener_metricas(usuario: dict[str, Any] = Depends(require_session)) -> dict
 
     total_campos = sum(len(c.get("campos", [])) for c in certs)
     corregidos_campos = sum(1 for c in certs for f in c.get("campos", []) if f.get("corregido"))
+    aprobados_sin_correccion = total_campos - corregidos_campos
     campos_corregidos_pct = f"{(corregidos_campos / total_campos) * 100:.1f} %".replace(".", ",") if total_campos else "0 %"
+    precision_ia_pct = f"{(aprobados_sin_correccion / total_campos) * 100:.1f} %".replace(".", ",") if total_campos else "—"
 
     def _prom_tipo(nombre_tipo: str) -> str:
         t_tipo = [c["revision_seg"] for c in certs if c.get("tipo") == nombre_tipo and isinstance(c.get("revision_seg"), (int, float))]
@@ -713,9 +744,78 @@ def obtener_metricas(usuario: dict[str, Any] = Depends(require_session)) -> dict
         pm, ps = divmod(round(sum(t_tipo) / len(t_tipo)), 60)
         return f"{pm}:{ps:02d} min"
 
+    def _obtener_valor_campo(cert: dict[str, Any], clave: str) -> str:
+        campo = next((f for f in cert.get("campos", []) if f.get("clave") == clave), None)
+        val = str(campo.get("valor", "")).strip() if campo else ""
+        return "" if val in {"", "No detectado", "—"} else val
+
     pdf_count = sum(1 for c in certs if "PDF" in c.get("ruta", ""))
     ocr_count = sum(1 for c in certs if "OCR" in c.get("ruta", ""))
     ilegible_count = sum(1 for c in certs if c.get("estado") == "Ilegible")
+    validado_count = sum(1 for c in certs if c.get("estado") == "Validado")
+    corregido_count = sum(1 for c in certs if c.get("estado") == "Corregido")
+    pendiente_count = sum(1 for c in certs if c.get("estado") == "Pendiente")
+    aprobados_count = validado_count + corregido_count
+    tasa_aprobacion_pct = f"{round((aprobados_count / total) * 100)} %" if total else "—"
+
+    # Top de promedios y distribución (solo certificados con promedio numérico válido)
+    registros_con_promedio: list[dict[str, Any]] = []
+    for c in certs:
+        prom = c.get("promedio")
+        if not isinstance(prom, (int, float)):
+            prom = _parsear_promedio(_obtener_valor_campo(c, "promedio"))
+        if isinstance(prom, (int, float)) and 1.0 <= prom <= 7.0:
+            carrera = _obtener_valor_campo(c, "programa") or "Sin carrera detectada"
+            registros_con_promedio.append({
+                "estudiante": c.get("estudiante") or "Estudiante",
+                "rut": c.get("rut") or "—",
+                "programa": carrera,
+                "promedio_num": round(float(prom), 2),
+                "promedio": f"{float(prom):.2f}".replace(".", ","),
+                "fecha": c.get("fecha") or "—",
+                "tipo": c.get("tipo") or "Notas",
+            })
+
+    registros_con_promedio.sort(key=lambda x: x["promedio_num"], reverse=True)
+    top_promedios = registros_con_promedio[:10]
+    total_con_promedio = len(registros_con_promedio)
+    promedio_general = (
+        f"{sum(r['promedio_num'] for r in registros_con_promedio) / total_con_promedio:.2f}".replace(".", ",")
+        if total_con_promedio
+        else "—"
+    )
+
+    por_carrera_map: dict[str, list[float]] = {}
+    for r in registros_con_promedio:
+        por_carrera_map.setdefault(r["programa"], []).append(r["promedio_num"])
+    promedios_por_carrera = sorted(
+        [
+            {
+                "carrera": carrera,
+                "promedio_num": round(sum(vals) / len(vals), 2),
+                "promedio": f"{sum(vals) / len(vals):.2f}".replace(".", ","),
+                "cantidad": len(vals),
+            }
+            for carrera, vals in por_carrera_map.items()
+        ],
+        key=lambda x: x["promedio_num"],
+        reverse=True,
+    )
+
+    rangos = [
+        ("6,0 – 7,0", lambda p: p >= 6.0),
+        ("5,0 – 5,9", lambda p: 5.0 <= p < 6.0),
+        ("4,0 – 4,9", lambda p: 4.0 <= p < 5.0),
+        ("< 4,0", lambda p: p < 4.0),
+    ]
+    distribucion_notas = []
+    for etiqueta, cond in rangos:
+        cnt = sum(1 for r in registros_con_promedio if cond(r["promedio_num"]))
+        pct = round((cnt / total_con_promedio) * 100) if total_con_promedio else 0
+        distribucion_notas.append({"rango": etiqueta, "cantidad": cnt, "porcentaje": pct})
+
+    tiempo_meta_ok = bool(tiempos) and (sum(tiempos) / len(tiempos)) <= 60
+    error_meta_ok = total > 0 and ((con_error / total) * 100) < 10
 
     return {
         "semana": "Métricas en tiempo real · registros procesados",
@@ -723,14 +823,20 @@ def obtener_metricas(usuario: dict[str, Any] = Depends(require_session)) -> dict
             "tiempo_promedio": tiempo_promedio,
             "linea_base_tiempo": "Sin datos" if not tiempos else f"{len(tiempos)} revisados",
             "meta_tiempo": "≤ 1:00",
+            "tiempo_meta_ok": tiempo_meta_ok,
             "docs_error": docs_error_pct,
             "linea_base_error": f"{con_error} de {total}" if total else "0 de 0",
             "meta_error": "< 10 %",
+            "error_meta_ok": error_meta_ok,
             "procesados": total,
             "notas": notas_count,
             "alumno_regular": ar_count,
             "campos_corregidos_pct": campos_corregidos_pct,
-            "campos_corregidos_detalle": f"{corregidos_campos} de {total_campos} campos revisados",
+            "campos_corregidos_detalle": f"{corregidos_campos} de {total_campos} campos corregidos",
+            "precision_ia_pct": precision_ia_pct,
+            "precision_ia_detalle": f"{aprobados_sin_correccion} de {total_campos} campos sin corrección" if total_campos else "Sin campos evaluados",
+            "tasa_aprobacion_pct": tasa_aprobacion_pct,
+            "tasa_aprobacion_detalle": f"{aprobados_count} aprobados · {ilegible_count} ilegibles" if total else "Sin documentos",
         },
         "serie_semanal": [
             {"etiqueta": f"#{i+1}", "tiempo": c.get("revision", "—"), "minutos": round((c.get("revision_seg") or 0) / 60, 2)}
@@ -745,4 +851,17 @@ def obtener_metricas(usuario: dict[str, Any] = Depends(require_session)) -> dict
             {"nombre": "Foto/escaneo (OCR + IA)", "porcentaje": f"{round((ocr_count / total) * 100) if total else 0} %"},
             {"nombre": "Marcados ilegibles", "porcentaje": f"{round((ilegible_count / total) * 100) if total else 0} %"},
         ],
+        "distribucion_estados": [
+            {"estado": "Validados", "cantidad": validado_count, "porcentaje": round((validado_count / total) * 100) if total else 0},
+            {"estado": "Corregidos", "cantidad": corregido_count, "porcentaje": round((corregido_count / total) * 100) if total else 0},
+            {"estado": "Pendientes", "cantidad": pendiente_count, "porcentaje": round((pendiente_count / total) * 100) if total else 0},
+            {"estado": "Ilegibles", "cantidad": ilegible_count, "porcentaje": round((ilegible_count / total) * 100) if total else 0},
+        ],
+        "academico": {
+            "total_con_promedio": total_con_promedio,
+            "promedio_general": promedio_general,
+            "top_promedios": top_promedios,
+            "promedios_por_carrera": promedios_por_carrera,
+            "distribucion_notas": distribucion_notas,
+        },
     }

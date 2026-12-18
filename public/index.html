@@ -629,6 +629,64 @@
     .metric-line .base { font-size: 12px; color: var(--muted); }
     .hr-line { height: 1px; background: var(--divider); margin: 4px 0; }
 
+    .metrics-academic {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 16px;
+      margin-top: 20px;
+    }
+    .metrics-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .rank-list { display: flex; flex-direction: column; gap: 8px; }
+    .rank-row {
+      display: grid;
+      grid-template-columns: 34px 1fr auto;
+      gap: 12px;
+      align-items: center;
+      padding: 10px 12px;
+      border: 1px solid var(--divider);
+      border-radius: 10px;
+      background: #fafbfe;
+    }
+    .rank-pos {
+      width: 28px;
+      height: 28px;
+      border-radius: 999px;
+      background: #eef2fa;
+      color: var(--navy);
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .rank-pos.top1 { background: #ffe9b8; color: #8c5400; }
+    .rank-info { min-width: 0; }
+    .rank-name { font-size: 13px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .rank-sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .rank-score { font-size: 16px; font-weight: 700; color: var(--navy); font-variant-numeric: tabular-nums; }
+    .dist-list { display: flex; flex-direction: column; gap: 10px; }
+    .dist-row { display: flex; flex-direction: column; gap: 5px; }
+    .dist-meta { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+    .dist-meta strong { color: var(--text); font-weight: 600; }
+    .dist-track { height: 8px; border-radius: 999px; background: #eef0f5; overflow: hidden; }
+    .dist-fill { height: 100%; border-radius: 999px; background: var(--navy); transition: width 0.25s ease; }
+    .empty-note {
+      font-size: 13px;
+      color: var(--muted);
+      background: #f7f8fc;
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      line-height: 1.45;
+    }
+
     .toast {
       position: fixed;
       bottom: 20px;
@@ -646,7 +704,7 @@
     @media (max-width: 1024px) {
       .login-shell { flex-direction: column; }
       .login-brand { width: 100%; padding: 36px 28px; }
-      .result-grid, .correction-grid, .metrics-bottom { grid-template-columns: 1fr; }
+      .result-grid, .correction-grid, .metrics-bottom, .metrics-academic { grid-template-columns: 1fr; }
       .kpi-grid { grid-template-columns: repeat(2, 1fr); }
     }
     @media (max-width: 760px) {
@@ -1080,6 +1138,24 @@
 
           <div class="card side-metrics" id="met-side"></div>
         </div>
+
+        <div class="metrics-academic">
+          <div class="card">
+            <div class="metrics-card-head">
+              <h3 class="chart-title">Top de promedios</h3>
+              <span class="badge badge-neutral" id="met-prom-general">Promedio general: —</span>
+            </div>
+            <div id="met-top-promedios"></div>
+          </div>
+
+          <div class="card side-metrics">
+            <h3 class="chart-title">Distribución de notas</h3>
+            <div id="met-dist-notas" class="dist-list"></div>
+            <div class="hr-line"></div>
+            <h3 class="chart-title">Promedio por carrera</h3>
+            <div id="met-prom-carreras" class="side-metrics" style="gap:10px;"></div>
+          </div>
+        </div>
       </div>
     </main>
 
@@ -1376,6 +1452,20 @@
       const val = document.getElementById('corr-new-val').value.trim();
       const badge = document.getElementById('corr-live-badge');
       const txt = document.getElementById('corr-live-text');
+      if (state.campoEnCorreccion && state.campoEnCorreccion.clave === 'promedio') {
+        const m = val.match(/^([1-7][.,]\d{1,2})$/);
+        const num = m ? parseFloat(m[1].replace(',', '.')) : NaN;
+        if (!Number.isFinite(num) || num < 1.0 || num > 7.0) {
+          badge.className = 'badge badge-warn';
+          badge.textContent = 'Validación de nota: revisar';
+          txt.textContent = 'Usa una nota entre 1,0 y 7,0';
+        } else {
+          badge.className = 'badge badge-ok';
+          badge.textContent = 'Validación de nota: OK';
+          txt.textContent = 'Promedio en escala chilena válida';
+        }
+        return;
+      }
       const tieneErrorO = /2O\d{2}/.test(val);
       if (!val || tieneErrorO) {
         badge.className = 'badge badge-warn';
@@ -1586,42 +1676,49 @@
       const data = await resp.json();
       document.getElementById('met-semana').textContent = data.semana;
       const k = data.kpis;
+      const tiempoBadgeCls = k.tiempo_meta_ok ? 'badge-ok' : (k.procesados ? 'badge-warn' : 'badge-neutral');
+      const tiempoBadgeTxt = k.tiempo_meta_ok ? 'Meta cumplida' : (k.procesados ? 'En seguimiento' : 'Sin datos');
+      const errorBadgeCls = k.error_meta_ok ? 'badge-ok' : (k.procesados ? 'badge-warn' : 'badge-neutral');
+      const errorBadgeTxt = k.error_meta_ok ? 'Meta cumplida' : (k.procesados ? 'En revisión' : 'Sin datos');
+
       document.getElementById('met-kpis').innerHTML = `
         <div class="kpi-card">
           <span class="lbl">Tiempo promedio por certificado</span>
           <span class="val">${escapeHtml(k.tiempo_promedio)}</span>
-          <span class="sub">Línea base ${escapeHtml(k.linea_base_tiempo)} · Meta ${escapeHtml(k.meta_tiempo)}</span>
-          <span class="badge badge-ok">Meta cumplida</span>
+          <span class="sub">${escapeHtml(k.linea_base_tiempo)} · Meta ${escapeHtml(k.meta_tiempo)}</span>
+          <span class="badge ${tiempoBadgeCls}">${tiempoBadgeTxt}</span>
         </div>
         <div class="kpi-card">
-          <span class="lbl">Documentos con error</span>
-          <span class="val">${escapeHtml(k.docs_error)}</span>
-          <span class="sub">Línea base ${escapeHtml(k.linea_base_error)} · Meta ${escapeHtml(k.meta_error)}</span>
-          <span class="badge badge-ok">Meta cumplida</span>
+          <span class="lbl">Tasa de aprobación</span>
+          <span class="val">${escapeHtml(k.tasa_aprobacion_pct)}</span>
+          <span class="sub">${escapeHtml(k.tasa_aprobacion_detalle)}</span>
+          <span class="badge ${errorBadgeCls}">${escapeHtml(k.docs_error)} con error</span>
         </div>
         <div class="kpi-card">
           <span class="lbl">Certificados procesados</span>
           <span class="val">${escapeHtml(k.procesados)}</span>
-          <span class="sub">esta semana · ${escapeHtml(k.notas)} notas / ${escapeHtml(k.alumno_regular)} alumno regular</span>
+          <span class="sub">${escapeHtml(k.notas)} notas · ${escapeHtml(k.alumno_regular)} alumno regular</span>
         </div>
         <div class="kpi-card">
-          <span class="lbl">Campos corregidos por personas</span>
-          <span class="val">${escapeHtml(k.campos_corregidos_pct)}</span>
-          <span class="sub">${escapeHtml(k.campos_corregidos_detalle)}</span>
+          <span class="lbl">Precisión de la IA</span>
+          <span class="val">${escapeHtml(k.precision_ia_pct)}</span>
+          <span class="sub">${escapeHtml(k.precision_ia_detalle)}</span>
         </div>
       `;
 
-      const maxMin = Math.max(...data.serie_semanal.map(s => s.minutos), 4);
-      document.getElementById('met-bars').innerHTML = data.serie_semanal.map((s, idx) => {
-        const h = Math.round((s.minutos / maxMin) * 210);
-        return `
-          <div class="bar-col">
-            <span class="bar-val">${escapeHtml(s.tiempo)}</span>
-            <div class="bar-rect ${idx === 0 ? 'base' : ''}" style="height:${h}px;"></div>
-            <span class="bar-lbl">${escapeHtml(s.etiqueta)}</span>
-          </div>
-        `;
-      }).join('');
+      const maxMin = Math.max(...(data.serie_semanal || []).map(s => s.minutos), 1);
+      document.getElementById('met-bars').innerHTML = (data.serie_semanal && data.serie_semanal.length)
+        ? data.serie_semanal.map((s, idx) => {
+            const h = Math.max(8, Math.round((s.minutos / maxMin) * 210));
+            return `
+              <div class="bar-col">
+                <span class="bar-val">${escapeHtml(s.tiempo)}</span>
+                <div class="bar-rect ${idx === 0 ? 'base' : ''}" style="height:${h}px;"></div>
+                <span class="bar-lbl">${escapeHtml(s.etiqueta)}</span>
+              </div>
+            `;
+          }).join('')
+        : '<div class="empty-note" style="width:100%;">Aún no hay certificados validados para graficar tiempos.</div>';
 
       document.getElementById('met-side').innerHTML = `
         <h3 class="chart-title">Por tipo de certificado</h3>
@@ -1633,6 +1730,15 @@
           </div>
         `).join('')}
         <div class="hr-line"></div>
+        <h3 class="chart-title">Estado de documentos</h3>
+        ${(data.distribucion_estados || []).map(e => `
+          <div class="metric-line">
+            <span class="name">${escapeHtml(e.estado)}</span>
+            <span class="val">${escapeHtml(e.cantidad)}</span>
+            <span class="base">${escapeHtml(e.porcentaje)} %</span>
+          </div>
+        `).join('')}
+        <div class="hr-line"></div>
         <h3 class="chart-title">Ruta de procesamiento</h3>
         ${data.rutas.map(r => `
           <div class="metric-line">
@@ -1641,6 +1747,42 @@
           </div>
         `).join('')}
       `;
+
+      const acad = data.academico || { promedio_general: '—', top_promedios: [], promedios_por_carrera: [], distribucion_notas: [] };
+      document.getElementById('met-prom-general').textContent = `Promedio general: ${acad.promedio_general}`;
+
+      document.getElementById('met-top-promedios').innerHTML = acad.top_promedios.length
+        ? `<div class="rank-list">${acad.top_promedios.map((r, idx) => `
+            <div class="rank-row">
+              <span class="rank-pos ${idx === 0 ? 'top1' : ''}">#${idx + 1}</span>
+              <div class="rank-info">
+                <div class="rank-name">${escapeHtml(r.estudiante)}</div>
+                <div class="rank-sub">${escapeHtml(r.programa)} · ${escapeHtml(r.rut)}</div>
+              </div>
+              <span class="rank-score">${escapeHtml(r.promedio)}</span>
+            </div>
+          `).join('')}</div>`
+        : '<div class="empty-note">Aún no hay concentraciones de notas con promedio detectado. Cuando proceses certificados de tipo Notas que incluyan promedio, aparecerán aquí ordenados de mayor a menor.</div>';
+
+      document.getElementById('met-dist-notas').innerHTML = (acad.distribucion_notas || []).map(d => `
+        <div class="dist-row">
+          <div class="dist-meta">
+            <strong>${escapeHtml(d.rango)}</strong>
+            <span>${escapeHtml(d.cantidad)} estudiante(s) · ${escapeHtml(d.porcentaje)} %</span>
+          </div>
+          <div class="dist-track"><div class="dist-fill" style="width:${Number(d.porcentaje) || 0}%"></div></div>
+        </div>
+      `).join('');
+
+      document.getElementById('met-prom-carreras').innerHTML = acad.promedios_por_carrera.length
+        ? acad.promedios_por_carrera.map(c => `
+            <div class="metric-line">
+              <span class="name">${escapeHtml(c.carrera)}</span>
+              <span class="val">${escapeHtml(c.promedio)}</span>
+              <span class="base">${escapeHtml(c.cantidad)} docs</span>
+            </div>
+          `).join('')
+        : '<div class="empty-note">Sin promedios por carrera todavía.</div>';
     }
   </script>
 </body>
